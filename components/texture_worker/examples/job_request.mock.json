@@ -1,0 +1,25 @@
+{
+  "schema_version": "1.0.0",
+  "job_id": "texture-mock-example",
+  "worker": "texture",
+  "operation": "generate_texture",
+  "input": {
+    "mesh_glb": "/absolute/path/to/shape.glb",
+    "reference_image": "/absolute/path/to/reference.png"
+  },
+  "output": {
+    "directory": "/absolute/path/to/Hunyuan3D-workspace/jobs/texture-mock-example",
+    "glb_name": "textured_mesh.glb"
+  },
+  "options": {
+    "backend": "mock",
+    "device": "cpu",
+    "render_device": "cpu",
+    "low_memory": true,
+    "max_num_view": 6,
+    "resolution": 512,
+    "remesh": false,
+    "allow_model_download": false,
+    "mock_texture_resolution": 4
+  }
+}

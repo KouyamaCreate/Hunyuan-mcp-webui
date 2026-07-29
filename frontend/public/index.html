@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#ffffff" />
+    <title>Hunyuan3D Studio</title>
+    <script>
+      window.__APP_CONFIG__ = {
+        backend: "mock",
+        apiBaseUrl: "/api/v1",
+        contractVersion: "1.0.0"
+      };
+    </script>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand-lockup">
+          <div class="brand-mark" aria-hidden="true">H3</div>
+          <div>
+            <div class="brand-name">Hunyuan3D Studio</div>
+            <div class="brand-caption">MCP asset workspace</div>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <span class="contract-chip"><span class="chip-dot"></span> Contract <span data-contract-chip>v1.0.0</span></span>
+          <button class="icon-button" type="button" data-action="refresh" aria-label="Refresh jobs" title="Refresh jobs">↻</button>
+          <div class="avatar" aria-label="Local workspace">KY</div>
+        </div>
+      </header>
+
+      <div class="workspace-layout">
+        <aside class="control-sidebar">
+          <div class="sidebar-heading">
+            <div>
+              <p class="eyebrow">Create</p>
+              <h1>新しいアセット</h1>
+            </div>
+            <span class="status-dot online" title="MCP connected"></span>
+          </div>
+
+          <form id="generation-form" class="generation-form">
+            <fieldset class="mode-fieldset">
+              <legend>生成経路</legend>
+              <label class="mode-card is-selected" data-mode-card="image_to_3d">
+                <input type="radio" name="mode" value="image_to_3d" checked />
+                <span class="mode-icon">▧</span>
+                <span class="mode-copy"><strong>画像から3D</strong><small>1枚の画像をShapeへ</small></span>
+                <span class="mode-check">✓</span>
+              </label>
+              <label class="mode-card" data-mode-card="text_to_image">
+                <input type="radio" name="mode" value="text_to_image" />
+                <span class="mode-icon">✦</span>
+                <span class="mode-copy"><strong>テキスト → 1枚</strong><small>正面の参照画像を生成</small></span>
+                <span class="mode-check">✓</span>
+              </label>
+              <label class="mode-card" data-mode-card="text_to_multiview">
+                <input type="radio" name="mode" value="text_to_multiview" />
+                <span class="mode-icon">◈</span>
+                <span class="mode-copy"><strong>テキスト → 多方向</strong><small>front / left / back / right</small></span>
+                <span class="mode-check">✓</span>
+              </label>
+            </fieldset>
+
+            <div class="field-group" data-image-field>
+              <div class="field-label-row"><label for="image-input">入力画像</label><span class="field-hint">PNG / JPG</span></div>
+              <label class="dropzone" id="dropzone" for="image-input">
+                <input id="image-input" name="image" type="file" accept="image/png,image/jpeg,image/webp" />
+                <span class="upload-icon">↑</span>
+                <strong>画像をドロップ</strong>
+                <span>またはクリックして選択</span>
+                <span class="file-name" data-file-name>未選択</span>
+              </label>
+            </div>
+
+            <div class="field-group">
+              <div class="field-label-row"><label for="prompt-input">プロンプト</label><span class="field-hint">任意</span></div>
+              <textarea id="prompt-input" name="prompt" rows="4" placeholder="例: 小さな赤いロボット、丸い形、白背景"></textarea>
+            </div>
+
+            <div class="advanced-row">
+              <span><span class="sliders-icon">☷</span> Generation profile</span>
+              <span class="select-like">balanced <span>⌄</span></span>
+            </div>
+
+            <button class="primary-button" type="submit" data-testid="generate-button">
+              <span class="sparkle">✦</span> アセットを生成
+            </button>
+            <p class="form-footnote"><span class="lock-icon">⌁</span> 推論はMCP/HTTP境界の外部Workerで実行されます</p>
+          </form>
+        </aside>
+
+        <main class="main-content">
+          <section class="page-intro">
+            <div>
+              <p class="eyebrow">Workspace / New asset</p>
+              <h2>生成を見守る</h2>
+              <p class="intro-copy">工程ごとの状態と成果物を、ひとつのワークスペースで確認できます。</p>
+            </div>
+            <div class="connection-status"><span class="status-dot online"></span><span data-connection-label>MCP connected</span></div>
+          </section>
+
+          <div id="toast-region" class="toast-region" aria-live="polite"></div>
+
+          <section class="empty-state" data-empty-state>
+            <div class="empty-illustration" aria-hidden="true">
+              <div class="empty-orbit orbit-one"></div><div class="empty-orbit orbit-two"></div><div class="empty-cube">H3</div>
+            </div>
+            <h3>まだアセットがありません</h3>
+            <p>左のフォームから画像またはプロンプトを入力して、最初の生成を開始しましょう。</p>
+          </section>
+
+          <section class="job-view is-hidden" data-job-view>
+            <div class="job-header panel">
+              <div class="job-title-wrap">
+                <div class="job-status-badge running" data-job-status>RUNNING</div>
+                <div><h3 data-job-title>Untitled asset</h3><p data-job-meta>job_… · attempt 1</p></div>
+              </div>
+              <div class="job-actions">
+                <button class="secondary-button is-hidden" type="button" data-action="retry" data-testid="retry-button">↻ 再試行</button>
+                <button class="ghost-danger-button" type="button" data-action="cancel" data-testid="cancel-button">キャンセル</button>
+              </div>
+            </div>
+
+            <div class="progress-panel panel">
+              <div class="progress-heading"><div><span class="section-kicker">PIPELINE</span><h4>工程の進捗</h4></div><strong data-job-progress>0%</strong></div>
+              <div class="progress-track"><div class="progress-value" data-progress-value style="width: 0%"></div></div>
+              <div class="stage-list" data-stage-list></div>
+            </div>
+
+            <div class="contract-panel panel">
+              <div class="section-header">
+                <div><span class="section-kicker">MCP CONTRACT</span><h4>v1 pipeline documents</h4></div>
+                <span class="contract-validation-badge pending" data-contract-validation>VALIDATING</span>
+              </div>
+              <div class="contract-meta"><span data-contract-version>schema_version 1.0.0</span><span data-contract-artifact-count>0 artifacts</span></div>
+              <div class="contract-documents">
+                <details open><summary>job_request</summary><pre data-contract-request>{}</pre></details>
+                <details><summary>job_result</summary><pre data-contract-result>{}</pre></details>
+                <details><summary>asset_manifest / artifacts</summary><pre data-contract-manifest>{}</pre></details>
+              </div>
+              <p class="contract-error is-hidden" data-contract-error></p>
+            </div>
+
+            <div class="artifact-section">
+              <div class="section-header"><div><span class="section-kicker">OUTPUTS</span><h4>成果物</h4></div><span class="artifact-count" data-artifact-count>0 files</span></div>
+              <div class="artifact-grid" data-artifact-grid></div>
+            </div>
+          </section>
+        </main>
+
+        <aside class="history-sidebar">
+          <div class="history-heading"><div><p class="eyebrow">Activity</p><h2>ジョブ履歴</h2></div><span class="history-count" data-job-count>0</span></div>
+          <div class="history-list" data-history-list>
+            <div class="history-empty">生成を開始すると<br />ここに履歴が表示されます。</div>
+          </div>
+          <div class="history-footer"><span class="status-dot online"></span><span>Mock MCP is ready</span></div>
+        </aside>
+      </div>
+    </div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hunyuan3d-image-worker"
+version = "0.1.0"
+description = "Web UI-independent Reference Image Worker for Hunyuan3D"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+hunyuan3d-image-worker = "hunyuan3d_image_worker.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

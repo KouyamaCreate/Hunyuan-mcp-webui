@@ -1,0 +1,31 @@
+.DS_Store
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# Runtime data and model weights are intentionally outside Git.
+artifacts/
+workspace/
+jobs/
+ckpt/
+*.glb
+*.gltf
+*.bin
+*.pth
+*.safetensors
+*.ckpt
+*.obj
+*.mtl
+*.png
+*.jpg
+*.jpeg
+*.webp
+
+# Keep code-generated test data out of the repository even if a test is interrupted.
+test-output/

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import json
 import threading
 import time
 import uuid
@@ -19,7 +20,7 @@ from codex_app_server_client import (
     generate_codex_image,
     generate_codex_multiview_images,
 )
-from mcp_server import generate_shape, generate_shape_from_views
+from mcp_server import generate_shape, generate_shape_from_views, prepare_shape_image
 
 
 ROOT = Path(__file__).resolve().parent
@@ -37,6 +38,13 @@ T2I_MODEL = os.environ.get(
 )
 DEVICE = os.environ.get("HY3D_DEVICE", "auto")
 
+SHAPE_PROFILES = {
+    "balanced": {"steps": 30, "octree_resolution": 256, "num_chunks": 20000},
+    "quality": {"steps": 50, "octree_resolution": 384, "num_chunks": 20000},
+    "preview": {"steps": 15, "octree_resolution": 192, "num_chunks": 20000},
+}
+DEFAULT_SHAPE_PROFILE = "balanced"
+
 app = FastAPI(title="Hunyuan-mcp-webui", version="0.1.0")
 _executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="hunyuan3d-web")
 _jobs: dict[str, dict[str, Any]] = {}
@@ -51,6 +59,96 @@ def _set_job(job_id: str, **changes: Any) -> None:
     with _jobs_lock:
         if job_id in _jobs:
             _jobs[job_id].update(changes)
+            _persist_job(_jobs[job_id])
+
+
+def _persist_job(job: dict[str, Any]) -> None:
+    """Persist job metadata so completed files survive a Web UI restart."""
+
+    job_dir = Path(job["job_dir"])
+    metadata_path = job_dir / "job.json"
+    temporary_path = job_dir / "job.json.tmp"
+    try:
+        temporary_path.write_text(
+            json.dumps(job, ensure_ascii=False, default=str),
+            encoding="utf-8",
+        )
+        temporary_path.replace(metadata_path)
+    except OSError:
+        # Generation and download should continue even if metadata persistence
+        # is unavailable (for example, on a read-only custom job directory).
+        temporary_path.unlink(missing_ok=True)
+
+
+def _infer_view_paths(job_dir: Path) -> dict[str, str]:
+    paths: dict[str, str] = {}
+    if (job_dir / "generated.png").is_file():
+        paths["input"] = str(job_dir / "generated.png")
+    elif (job_dir / "input.png").is_file():
+        paths["input"] = str(job_dir / "input.png")
+    for view_name in VIEW_NAMES:
+        view_path = job_dir / f"{view_name}.png"
+        if view_path.is_file():
+            paths[view_name] = str(view_path)
+    shape_input = job_dir / "shape_input.png"
+    if shape_input.is_file():
+        paths["shape_input"] = str(shape_input)
+    return paths
+
+
+def _restore_completed_jobs() -> None:
+    """Recover completed jobs after a process restart."""
+
+    for job_dir in JOBS_ROOT.iterdir():
+        if not job_dir.is_dir():
+            continue
+        output_path = job_dir / "model.glb"
+        if not output_path.is_file():
+            continue
+
+        job: dict[str, Any] = {}
+        metadata_path = job_dir / "job.json"
+        if metadata_path.is_file():
+            try:
+                loaded = json.loads(metadata_path.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict):
+                    job = loaded
+            except (OSError, json.JSONDecodeError):
+                job = {}
+
+        view_paths = job.get("view_paths") if isinstance(job.get("view_paths"), dict) else {}
+        view_paths = {
+            name: str(path)
+            for name, path in view_paths.items()
+            if isinstance(path, str) and Path(path).is_file()
+        }
+        if not view_paths:
+            view_paths = _infer_view_paths(job_dir)
+
+        mode = job.get("mode")
+        if mode not in {"image", "text_single", "text_multiview"}:
+            mode = "text_single" if (job_dir / "generated.png").is_file() else "image"
+        job.update(
+            {
+                "job_id": job_dir.name,
+                "status": "completed",
+                "stage": "completed",
+                "progress": 100,
+                "message": "完了しました",
+                "mode": mode,
+                "job_dir": str(job_dir),
+                "input_path": job.get("input_path"),
+                "view_paths": view_paths,
+                "output_path": str(output_path),
+                "created_at": job.get("created_at", output_path.stat().st_mtime),
+            }
+        )
+        with _jobs_lock:
+            _jobs[job_dir.name] = job
+        _persist_job(job)
+
+
+_restore_completed_jobs()
 
 
 def _public_job(job: dict[str, Any]) -> dict[str, Any]:
@@ -119,11 +217,20 @@ def _run_job(job_id: str) -> None:
     with _jobs_lock:
         job = _jobs[job_id]
     try:
+        _set_job(job_id, status="running")
         job_dir = Path(job["job_dir"])
         if job["mode"] == "image":
-            _set_job(job_id, stage="3d_generation", progress=15, message="3Dモデルを生成しています")
+            shape_input_path = job_dir / "shape_input.png"
+            prepare_shape_image(job["input_path"], shape_input_path)
+            _set_job(
+                job_id,
+                stage="3d_generation",
+                progress=15,
+                message="背景を除去して3Dモデルを生成しています",
+                view_paths={"input": str(job["input_path"]), "shape_input": str(shape_input_path)},
+            )
             result = generate_shape(
-                image_path=str(job["input_path"]),
+                image_path=str(shape_input_path),
                 output_path=str(job_dir / "model.glb"),
                 model_path=SHAPE_MODEL,
                 subfolder=SHAPE_SUBFOLDER,
@@ -136,7 +243,7 @@ def _run_job(job_id: str) -> None:
             )
             _set_job(job_id, output_path=result["output_path"], result=result)
         elif job["mode"] == "text_single":
-            _set_job(job_id, stage="image_generation", progress=10, message="GPT Image 2で画像を生成しています")
+            _set_job(job_id, stage="image_generation", progress=10, message="Codex native Image Genで画像を生成しています")
             image_path = job_dir / "generated.png"
             if job["provider"] == "codex_image_gen":
                 generate_codex_image(
@@ -155,10 +262,18 @@ def _run_job(job_id: str) -> None:
                     height=job["image_size"],
                 )
                 image.save(image_path)
-            view_paths = {"input": str(image_path)}
-            _set_job(job_id, progress=50, view_paths=view_paths, message="画像から3Dモデルを生成しています")
+            shape_input_path = job_dir / "shape_input.png"
+            prepare_shape_image(image_path, shape_input_path)
+            view_paths = {"input": str(image_path), "shape_input": str(shape_input_path)}
+            _set_job(
+                job_id,
+                stage="3d_generation",
+                progress=50,
+                view_paths=view_paths,
+                message="背景を除去して3Dモデルを生成しています",
+            )
             result = generate_shape(
-                image_path=str(image_path),
+                image_path=str(shape_input_path),
                 output_path=str(job_dir / "model.glb"),
                 model_path=SHAPE_MODEL,
                 subfolder=SHAPE_SUBFOLDER,
@@ -186,7 +301,7 @@ def _run_job(job_id: str) -> None:
                         job_id,
                         progress=10 + int((index + 1) * 50 / len(VIEW_NAMES)),
                         view_paths=view_paths,
-                        message=f"{view_name}ビューを生成しました（GPT Image 2）",
+                        message=f"{view_name}ビューを生成しました（Codex native Image Gen）",
                     )
             else:
                 view_prompts = _local_view_prompts(job["prompt"])
@@ -210,9 +325,15 @@ def _run_job(job_id: str) -> None:
                         message=f"{view_name}ビューを生成しました（ローカルHunyuanDiT）",
                     )
 
-            _set_job(job_id, stage="3d_generation", progress=65, message="多方向画像から3Dモデルを生成しています")
+            prepared_view_paths = {}
+            for view_name, view_path in view_paths.items():
+                prepared_path = job_dir / f"{view_name}_shape_input.png"
+                prepare_shape_image(view_path, prepared_path)
+                prepared_view_paths[view_name] = str(prepared_path)
+
+            _set_job(job_id, stage="3d_generation", progress=65, message="背景を除去して多方向画像から3Dモデルを生成しています")
             result = generate_shape_from_views(
-                views=view_paths,
+                views=prepared_view_paths,
                 output_path=str(job_dir / "model.glb"),
                 model_path=MV_MODEL,
                 subfolder=MV_SUBFOLDER,
@@ -256,6 +377,8 @@ def health() -> dict[str, Any]:
         "multiview_model": MV_MODEL,
         "codex_image_model": CODEX_IMAGE_MODEL or "codex-native-image-gen",
         "t2i_model": T2I_MODEL,
+        "remove_background": os.environ.get("HY3D_REMOVE_BACKGROUND", "1").strip().lower()
+        not in {"0", "false", "no", "off"},
     }
 
 
@@ -265,11 +388,11 @@ async def create_job(
     provider: str = Form("codex_image_gpt2"),
     prompt: str = Form(""),
     image: UploadFile | None = File(None),
-    steps: int = Form(5),
+    steps: int = Form(SHAPE_PROFILES[DEFAULT_SHAPE_PROFILE]["steps"]),
     t2i_steps: int = Form(15),
     image_size: int = Form(768),
-    octree_resolution: int = Form(128),
-    num_chunks: int = Form(512),
+    octree_resolution: int = Form(SHAPE_PROFILES[DEFAULT_SHAPE_PROFILE]["octree_resolution"]),
+    num_chunks: int = Form(SHAPE_PROFILES[DEFAULT_SHAPE_PROFILE]["num_chunks"]),
     guidance_scale: float = Form(7.5),
     seed: int = Form(1234),
 ) -> dict[str, Any]:
@@ -327,6 +450,7 @@ async def create_job(
     }
     with _jobs_lock:
         _jobs[job_id] = job
+        _persist_job(job)
     _executor.submit(_run_job, job_id)
     return _public_job(job)
 

@@ -51,7 +51,9 @@
 
 このスクリプトはPython 3.10.17、Mac用依存、CPUカスタムラスタライザ、任意のReal-ESRGANチェックポイントを準備する。Shape／Paintモデル本体は初回実行時に取得する。
 
-Shapeの通常運用は既定値（50ステップ、解像度384）を使用する。低設定の動作確認では、例えば `--steps 5 --octree-resolution 128 --num-chunks 512` を指定できる。解像度を上げるほどApple Siliconではボリュームデコード時間が増える。
+Shapeの通常運用はバランス設定（30ステップ、解像度256、チャンク20000）を使用する。高品質設定は50ステップ・解像度384・チャンク20000、短時間のプレビュー設定は15ステップ・解像度192・チャンク20000である。低設定の動作確認では、例えば `--steps 5 --octree-resolution 128 --num-chunks 512` を指定できるが、本番生成には使わない。解像度とステップ数を上げるほどApple Siliconでは処理時間が増える。
+
+画像入力は既定でrembg/U2Netによる背景除去を行い、透明なRGBA画像をShapeモデルへ渡す。入力に既に透明なアルファがある場合はそのアルファを保持する。無効化する場合は `HY3D_REMOVE_BACKGROUND=0` を指定する。rembgのU2Netモデルは初回だけ約176MB取得される。
 
 ### MCPサーバ
 
@@ -90,8 +92,8 @@ MCPサーバはShape生成を担当する。テクスチャ生成は現時点で
 Web UIには次の3経路がある。
 
 - `画像 → 3D`: アップロードした画像を `tencent/Hunyuan3D-2.1` に渡す。
-- `テキスト → 1枚画像 → 3D`: Codex app-serverのnative Image Genで1枚の画像を生成し、`tencent/Hunyuan3D-2.1` に渡す。
-- `テキスト → 4方向画像 → 3D`: Codex app-serverのnative Image Genで正面画像を生成し、それを参照画像として左・背面・右を生成してから、公式の `tencent/Hunyuan3D-2mv` に直結する。UIには生成途中の画像4枚と完了後のGLBを表示する。
+- `テキスト → 1枚画像 → 3D`: Codex app-serverのnative Image Genで1枚の画像を生成し、`tencent/Hunyuan3D-2.1` に渡す。画像生成プロンプトでは透明背景を優先し、対応できない場合は純白背景、床・台・環境・影なしを指定する。
+- `テキスト → 4方向画像 → 3D`: Codex app-serverのnative Image Genで正面画像を生成し、それを参照画像として左・背面・右を生成してから、公式の `tencent/Hunyuan3D-2mv` に直結する。各画像に透明または純白の背景、床・台・環境・影なしを指定する。UIには生成途中の画像4枚と完了後のGLBを表示する。
 
 テキスト経路のプロバイダはUIで `Codex app-server native Image Gen` と `ローカルHunyuanDiTのみ` を切り替えられる。Codex経路はstdio JSON-RPCでapp-serverを起動し、`imageGeneration` itemのbase64 `result` または `savedPath` をジョブディレクトリへ保存する。Codex CLIの場所がPATHにない場合は `HY3D_CODEX_BIN` を指定する。CodexのChatGPTログイン状態をそのまま利用でき、OpenAI APIキーは不要である。`HY3D_CODEX_IMAGE_MODEL` を設定した場合だけ明示的なモデル指定を行うため、通常は未設定のまま使う。
 
@@ -103,7 +105,7 @@ codex login status
 
 `Logged in using ChatGPT` でもnative Image Genは利用できる。`gpt-image-2` を `HY3D_CODEX_IMAGE_MODEL` に明示指定すると、ChatGPT認証では利用できないためエラーになる。
 
-初回のテキスト経路では、選択したバックエンドの画像生成モデルと、対応するShapeモデルの重みが取得される。Codex経路では画像生成の実行はCodex app-server側で行われる。M4 Proでの動作確認はまず `3D steps=5`、`octree resolution=128`、`num chunks=512` を使う。
+初回のテキスト経路では、選択したバックエンドの画像生成モデル、背景除去用U2Net、対応するShapeモデルの重みが取得される。Codex経路では画像生成の実行はCodex app-server側で行われる。Web UIはバランス設定を既定値とし、UIのプロファイル選択から高品質・プレビューへ切り替えられる。
 
 主な環境変数は次の通り。
 
@@ -111,5 +113,19 @@ codex login status
 - `HY3D_CODEX_IMAGE_MODEL`: Codex app-serverへ画像モデルを明示指定する上級者向け設定。既定値は未設定で、native Image Genを使う。
 - `HY3D_SHAPE_MODEL` / `HY3D_SHAPE_SUBFOLDER`: 1枚画像経路のShapeモデル。既定値は `tencent/Hunyuan3D-2.1` / `hunyuan3d-dit-v2-1`。
 - `HY3D_MV_MODEL` / `HY3D_MV_SUBFOLDER`: 多方向経路のShapeモデル。既定値は `tencent/Hunyuan3D-2mv` / `hunyuan3d-dit-v2-mv`。
+- `HY3D_REMOVE_BACKGROUND`: Shape入力の背景除去。既定値は有効。`0`、`false`、`no`、`off` で無効化できる。
 
-Web APIの主なエンドポイントは `GET /api/health`、`POST /api/jobs`、`GET /api/jobs/{job_id}`、`GET /api/jobs/{job_id}/views/{view}`、`GET /api/jobs/{job_id}/file`。ジョブは1件ずつ実行し、生成データは `web_jobs/` に保存する。
+Web APIの主なエンドポイントは `GET /api/health`、`POST /api/jobs`、`GET /api/jobs/{job_id}`、`GET /api/jobs/{job_id}/views/{view}`、`GET /api/jobs/{job_id}/file`。ジョブは1件ずつ実行し、生成データとジョブメタデータを `web_jobs/` に保存する。Web UIを再起動しても、完了済みの `model.glb` と `job.json` は復元され、同じダウンロードURLを使える。
+
+
+## クロスプロジェクト契約
+
+MCPプロジェクトは `schemas/v1/` にある次のJSON Schemaを正本として管理する。
+
+- `job_request.schema.json`: Workerへ渡す工程要求
+- `job_result.schema.json`: Workerの状態、成果物、警告、エラー
+- `asset_manifest.schema.json`: エンジン非依存の3Dアセット情報
+
+正本の `schema_version` は `1.0.0` とする。Worker固有設定は `options`、UnityやThree.js固有設定は `consumer_overrides` に格納し、正本へエンジン固有パスを必須項目として追加しない。アセットマニフェスト内の成果物パスはArtifact Workspaceからの相対パスとする。
+
+MCPは `pipeline_contract_info` と `validate_pipeline_contract` を公開する。前者はスキーマ名・バージョン・ローカルパスを返し、後者は `job_request`、`job_result`、`asset_manifest` のJSON文字列またはファイルを検証する。`worker_registry` は `components/image_worker`、`components/shape_worker`、`components/texture_worker` を優先し、移行中のみ旧兄弟Workerへfallbackする。`worker_health` はモデルをロードせず指定Workerのhealthコマンドを実行する。`execute_worker_job` は正本v1 requestを事前検証し、`run --request` を同期実行してresultも正本v1として検証する。Workerの場所とPythonは `HY3D_<NAME>_WORKER_ROOT` / `HY3D_<NAME>_WORKER_PYTHON` で上書きできる。Blender Processorは役割境界が異なるため外部repoとして接続する。既存のShape生成ツールは互換性維持のため継続して公開する。

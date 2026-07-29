@@ -72,3 +72,158 @@
 
 - native Image Gen単体の実プロトコルと画像生成itemは確認済み。Web UIからShape生成までの実推論は、重いモデル処理を伴うため未確認。
 - 画像生成itemが完了した時点でbase64画像を保存してturn完了を待たないようにし、native Image Genの実クライアント保存を確認した。
+
+## 2026-07-29（Shape入力前処理の修正）
+
+### 原因
+
+- Web UIはアップロード画像・Codex生成画像をRGBAへ変換するだけで、RGB画像の背景除去を実行していなかった。白背景、床、影がShape入力のマスクに残っていた。
+- Web UIの初期値が動作確認用の5ステップ・解像度128・チャンク512のままで、通常品質の設定より低かった。
+- このジョブでは41,919頂点・83,706面が出力されたが、境界は約`1.99 x 0.50 x 1.98`で、レンズではなく薄い平面に近い形状だった。
+
+### 修正
+
+- MCP/Web UI共通のShape入力前処理で、全不透明画像だけrembg/U2Netを実行し、物体のアルファだけを残すようにした。既存の透明アルファは保持する。
+- Web UIでは背景除去済みの`shape_input.png`をプレビューへ追加し、実際にShapeへ渡した入力を確認できるようにした。
+- Web UIとMCPの通常既定値を50ステップ・解像度384・チャンク8000へ変更した。低設定は明示指定時だけ使う。
+- macOSのpymatting/numba import問題を`NUMBA_DISABLE_JIT=1`で回避した。U2Net重みは初回に取得する。
+
+### 確認
+
+- Codex生成画像はRGB・1536x1024・アルファなしであることを確認した。
+- rembg後はRGBAとなり、アルファの非空領域が生成されたことを確認した。
+- Python構文チェックを実施した。Shapeの再生成は重いため、修正後の標準品質によるWeb UI E2Eは未完了。
+
+### 追加対応
+
+- Codex native Image Genの1枚・4方向プロンプトに、透明背景優先、非対応時の純白背景、床・台・環境・影なしを追加した。
+- 生成結果がRGBの場合もあるため、画像生成側の指示だけに依存せず、Shape入力前の背景除去を必須の保険として維持する。
+
+## 2026-07-29（Shape速度プロファイル）
+
+### 変更
+
+- 実測で50ステップ・解像度384・チャンク8000が約32.7分だったため、Web UI/MCP/CLIの既定値を30ステップ・解像度256・チャンク20000へ変更した。
+- Web UIに`バランス`、`高品質`、`プレビュー`の3プロファイルを追加した。既定はバランスで、高品質値は50ステップ・解像度384・チャンク20000、プレビュー値は15ステップ・解像度192・チャンク20000とする。
+- ジョブ開始時にstatusを`running`、テキスト→1枚経路のShape推論開始時にstageを`3d_generation`へ更新するようにした。
+
+### 理由
+
+- 今回の実ジョブではVolume Decodingが約22分を占め、解像度384のコストが支配的だった。解像度256へ下げ、拡散ステップを30へすることで、形状品質を大きく落とさず待ち時間を短縮する判断とした。
+
+### 未確認
+
+- バランス設定の同一入力によるフルE2E時間と品質差は未計測。必要なら同じ入力で高品質と比較する。
+
+## 2026-07-29（GLBダウンロード復旧）
+
+### 原因
+
+- Web UIのジョブ状態をプロセス内の`_jobs`辞書だけで管理していたため、速度設定反映時のサーバー再起動後に、既存ジョブIDが404 JSONを返していた。ブラウザではGLBの代わりに`file.json`として扱われた。
+
+### 修正
+
+- ジョブ更新時に`web_jobs/{job_id}/job.json`へメタデータを保存するようにした。
+- 起動時に完了済みの`model.glb`と`job.json`を復元するようにした。
+- 旧ジョブに`job.json`がない場合も、`model.glb`と画像ファイルから完了ジョブを推測して復元する。
+
+### 確認
+
+- サーバー再起動相当の新規import後、ジョブ`96eb2821a407`をAPIから取得できることを確認した。
+- `/api/jobs/96eb2821a407/file`がHTTP 200、`model/gltf-binary`、GLB magic bytes `glTF`、約6.8MBを返すことを確認した。
+
+
+## 2026-07-29（マルチプロジェクト正本契約）
+
+### 変更
+
+- `schemas/v1/` にjob request、job result、asset manifestの正本JSON Schemaを追加した。
+- `pipeline_contract_info` と `validate_pipeline_contract` MCPツールを追加した。
+- `worker_registry` と `worker_health` を追加し、兄弟Workerの自動検出とモデル非ロードのhealth checkを実装した。
+- `execute_worker_job` を追加し、正本v1 request/resultの事前・事後検証を伴う同期Worker実行を実装した。
+- Worker registryとパス上書きの単体テスト4件を追加した。
+- Worker間で不一致だった命名、状態、成果物表現を、snake_case、`schema_version=1.0.0`、共通artifact配列へ統一する基準を定義した。
+- `pipeline_contracts.py` と単体テストを追加した。
+
+### 確認
+
+- 正本スキーマ3件をDraft 2020-12として読み込めることを確認した。
+- 有効なjob requestと、絶対成果物パスを含む不正manifestの検証を確認した。
+- MCP tool discoveryに契約2ツールとWorker registry 2ツールが含まれることを確認した。
+- 実stdioクライアントからinitialize、list_tools、pipeline_contract_info、worker_registry、Shape worker_healthを確認した。
+- 実stdio MCPの `execute_worker_job` からTexture Worker mockを呼び、PBR付きGLB、albedo、metallic-roughness、normal、geometry保持を縦断確認した。
+- Image、Shape、Texture、Blenderの4 Workerすべてについてregistry経由のhealth成功を確認した。
+- 既存Shape生成ツールは削除・変更していない。
+
+## 2026-07-29（3役プロジェクトへの統合）
+
+### 変更
+
+- 正式repoをAsset Generation、Asset Processing、Game Integrationの3役へ整理した。
+- Image、Shape、Texture Workerを `components/`、MCP bridge対応Web UIを `frontend/` へ統合した。
+- Worker registryは統合componentを優先し、移行中のみ旧兄弟repoへfallbackする。
+- Shape requestの `options.backend=mock` をMCP経由で明示選択できるようにした。
+- Three.jsとUnityを `Hunyuan3D-game-integration` へ統合した。
+- 技術別の旧Codexタスク7件をarchiveし、3役のCodexタスクへ整理した。
+- 旧repoは削除せず、移行元として保持した。
+
+### 確認
+
+- MCP単体11件、Image 10件、Shape 12件、Texture 4件、Blender 8件、Unity静的8件が成功した。
+- Web UI API/実MCP bridge 5件、Playwright E2E 3件が成功した。
+- Three.js unit 5件、Vite build、Playwright E2E 2件が成功した。
+- Image → Shape(mock) → Texture(mock) → Blender(mock fixture)をMCP registry経由で実行し、canonical resultとasset manifestを検証した。
+- Game IntegrationでMCP schema snapshot一致2件と、同一manifestをThree.js/Unityへ渡す共有fixture testが成功した。
+- Blender 4.5.0でGLB import/export round-tripとheadless processor再投入が成功した。QAはLODのopen boundary 40件によりwarnだった。
+
+### 未確認
+
+- 統合componentからHunyuan3D-2.1/2mv/Paint-2.1を連続実行する実推論。
+- 実Blender armature/autoweight/pose deformation。
+- Unity Editor/PlayMode/batch build。Unity Licensing Client IPC channel不存在を再現している。
+
+## 2026-07-29（実Image→Shape→Paint→Blender E2E）
+
+### 変更
+
+- Paint 2.1のCUDA固定attentionをMPS device維持へ修正し、query chunkingを追加した。
+- MPSで内部multi-view解像度と最終texture設定を分離した。実用値は6 view・256px、最終bake 2048px。
+- Paint modelのMac overlay、専用Diffusers module cache、MPS CPU fallback、ローカルmodel path読込を追加した。
+- mesh-aware UV inpaint C++拡張を`setup_macos.sh`で自動ビルドするようにした。
+
+### 実測
+
+- Codex native Image Gen: 約54秒、透明優先・白背景fallbackの参照画像を生成。
+- Hunyuan3D-2.1 Shape: 15 steps・192で501.15秒、113,602 vertices / 227,204 faces。
+- Hunyuan3D-Paint-2.1: MPS 6 view・256px / CPU bake 2048pxで265.11秒。PBR GLB 7.98MB、albedoとmetallic-roughnessを確認。
+- Blender 4.5 Headless: PBRを保持したLOD0/1/2、collider、QA、manifestを生成。正本schema検証成功。
+- Paint upstreamの`temp.glb`とcombined map副作用をjob出力ディレクトリ内へ限定した。
+
+### 残課題
+
+- 人型armature/autoweight、Unity Editor実行は未完了。
+
+## 2026-07-29（4方向2mv実E2E）
+
+### 変更
+
+- Hunyuan3D-2mvが参照する旧`hy3dgen.shapegen` runtimeを公式Hunyuan3D-2 revision `f8db63096c8282cb27354314d896feba5ba6ff8a`からvendoringした。
+- single imageは`hy3dshape`、multiviewは`hy3dgen.shapegen`を選ぶmode別pipeline loaderへ変更した。
+- 4方向Attentionで48GB unified memoryが枯渇したため、MPSではqueryを既定512単位へ分割する実装を追加した。
+- 公式Hunyuan3D-2.0のLICENSE/NOTICEとupstream provenanceを追加した。
+
+### 実測
+
+- Codex native Image Gen 4方向: 223.46秒。front/left/back/rightの1536x1024 RGBを生成し、全画像をrembg処理した。
+- Hunyuan3D-2mv: 15 steps・resolution 192・MPS fp16で1474.0秒、112,986 vertices / 225,968 faces。
+- Hunyuan3D-Paint-2.1: 6 view・256px、CPU bakeで890.32秒。7.70MBのPBR GLB、albedoとmetallic-roughnessを生成した。
+- Blender 4.5 Headless: LOD0/1/2、box collider、PBR/UV保持QA pass。open boundary 90,472辺はwarn。
+- Three.js実ブラウザ: WebGL ready、manifest valid、texture 2、QA healthy、error 0。
+
+## 2026-07-29（実リギング・runtime LOD）
+
+- Asset Processingで実Blender 4.5 headless humanoid riggingを実装した。
+- 18骨armature、ARMATURE_AUTO 14,946/14,946頂点（100%）、arm_raise/squat deformation QA、849,284 bytesのrigged GLB exportと再importに成功した。
+- 非人型入力は`non_humanoid_asset`、automatic weights失敗は専用error codeとして機械可読にした。
+- Game Integrationでmanifest `mesh.lods`のLOD0/1/2を1つの`THREE.LOD`へmappingし、重複描画を解消した。
+- 実2mv GLB Playwright E2Eで3 levels、`duplicateRenderNodes: 0`、page error 0を確認した。

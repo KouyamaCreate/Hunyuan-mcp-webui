@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://local.hunyuan3d/texture-worker/job_request/v1",
+  "title": "Hunyuan3D Texture Worker job_request",
+  "type": "object",
+  "required": ["schema_version", "job_id", "input", "output", "options"],
+  "properties": {
+    "schema_version": {"const": "texture-worker/v1"},
+    "job_id": {"type": "string", "pattern": "^[A-Za-z0-9._-]+$"},
+    "input": {
+      "type": "object",
+      "required": ["mesh_glb", "reference_image"],
+      "properties": {
+        "mesh_glb": {"type": "string", "minLength": 1},
+        "reference_image": {"type": "string", "minLength": 1}
+      },
+      "additionalProperties": true
+    },
+    "output": {
+      "type": "object",
+      "required": ["directory", "glb_name"],
+      "properties": {
+        "directory": {"type": "string", "minLength": 1},
+        "glb_name": {"type": "string", "pattern": "^[^/]+\\.glb$"}
+      },
+      "additionalProperties": true
+    },
+    "options": {
+      "type": "object",
+      "properties": {
+        "backend": {"enum": ["auto", "mock", "paint21"]},
+        "device": {"enum": ["auto", "cpu", "mps", "cuda"]},
+        "render_device": {"enum": ["auto", "cpu", "cuda"]},
+        "low_memory": {"type": "boolean"},
+        "max_num_view": {"type": "integer", "minimum": 6, "maximum": 12},
+        "resolution": {"enum": [512, 768]},
+        "remesh": {"type": "boolean"},
+        "allow_model_download": {"type": "boolean"}
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true
+}

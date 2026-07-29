@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0.0",
+  "job_id": "example-001",
+  "worker": "image",
+  "operation": "generate_reference_multiview",
+  "input": {
+    "prompt": "a stylized low-poly wooden treasure chest"
+  },
+  "options": {
+    "timeout_seconds": 300
+  },
+  "output": {
+    "directory": "../jobs/example-001"
+  },
+  "metadata": {}
+}

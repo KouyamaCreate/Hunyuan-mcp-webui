@@ -114,7 +114,7 @@
                 <option value="local_hunyuan_dit">ローカルHunyuanDiTのみ</option>
               </select>
             </div>
-            <p class="hint">Codex app-serverのnative Image Genで生成し、多方向モードはfrontを基準に4方向を2mvへ、1枚モードは1枚を2.1 Shapeモデルへ渡します。APIキーは不要です。</p>
+            <p class="hint">Codex app-serverのnative Image Genで生成し、多方向モードはfrontを基準に4方向を2mvへ、1枚モードは1枚を2.1 Shapeモデルへ渡します。3D入力は背景除去してから推論します。APIキーは不要です。</p>
           </div>
 
           <div id="image-fields" class="hidden">
@@ -129,11 +129,21 @@
             </div>
           </div>
 
+          <div class="field">
+            <label for="profile">3D生成プロファイル</label>
+            <select id="profile">
+              <option value="balanced">バランス（推奨） — 30 steps / 256 / 20000</option>
+              <option value="quality">高品質 — 50 steps / 384 / 20000</option>
+              <option value="preview">プレビュー — 15 steps / 192 / 20000</option>
+            </select>
+            <p class="hint">バランスは品質と速度の既定値です。細部を優先する場合だけ高品質を選択してください。</p>
+          </div>
+
           <div class="field settings">
-            <div><label for="steps">3D steps</label><input id="steps" type="number" min="1" max="100" value="5"></div>
+            <div><label for="steps">3D steps</label><input id="steps" type="number" min="1" max="100" value="30"></div>
             <div><label for="seed">seed</label><input id="seed" type="number" min="0" value="1234"></div>
-            <div><label for="resolution">octree resolution</label><input id="resolution" type="number" min="64" max="512" step="64" value="128"></div>
-            <div><label for="chunks">num chunks</label><input id="chunks" type="number" min="1" value="512"></div>
+            <div><label for="resolution">octree resolution</label><input id="resolution" type="number" min="64" max="512" step="64" value="256"></div>
+            <div><label for="chunks">num chunks</label><input id="chunks" type="number" min="1" value="20000"></div>
           </div>
           <button id="submit" class="primary" type="submit">Codex Image Genで4方向生成 → 2mv</button>
           <div class="progress-wrap">
@@ -163,6 +173,20 @@
     let mode = 'text_multiview';
     let selectedFile = null;
     let pollTimer = null;
+    const shapeProfiles = {
+      balanced: { steps: 30, resolution: 256, chunks: 20000 },
+      quality: { steps: 50, resolution: 384, chunks: 20000 },
+      preview: { steps: 15, resolution: 192, chunks: 20000 },
+    };
+
+    function applyShapeProfile(name) {
+      const profile = shapeProfiles[name];
+      if (!profile) return;
+      $('steps').value = profile.steps;
+      $('resolution').value = profile.resolution;
+      $('chunks').value = profile.chunks;
+    }
+    $('profile').addEventListener('change', (event) => applyShapeProfile(event.target.value));
 
     function setMode(next) {
       mode = next;
@@ -199,7 +223,8 @@
     }
     function renderViews(data) {
       const urls = data.view_urls || {};
-      const order = ['front', 'left', 'back', 'right', 'input'];
+      const order = ['front', 'left', 'back', 'right', 'input', 'shape_input'];
+      const labels = { shape_input: 'SHAPE INPUT（背景除去済み）' };
       $('view-grid').innerHTML = '';
       order.filter((name) => urls[name]).forEach((name) => {
         const card = document.createElement('div');
@@ -208,7 +233,7 @@
         image.src = `${urls[name]}?t=${Date.now()}`;
         image.alt = name;
         const label = document.createElement('span');
-        label.textContent = name.toUpperCase();
+        label.textContent = labels[name] || name.toUpperCase();
         card.append(image, label);
         $('view-grid').append(card);
       });

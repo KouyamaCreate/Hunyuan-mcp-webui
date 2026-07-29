@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hunyuan3d-texture-worker"
+version = "0.1.0"
+description = "Contract-first Hunyuan3D-Paint-2.1 texture worker for local jobs"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+paint = [
+  "Pillow>=10",
+  "numpy>=1.26",
+  "torch>=2.5",
+  "torchvision>=0.20",
+  "diffusers>=0.31",
+  "transformers>=4.46",
+  "huggingface-hub>=0.26",
+  "omegaconf>=2.3",
+  "trimesh>=4.5",
+  "opencv-python>=4.10",
+  "realesrgan>=0.3.0",
+  "basicsr>=1.4.2",
+]
+
+[project.scripts]
+texture-worker = "texture_worker.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["texture_worker*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

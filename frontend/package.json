@@ -1,0 +1,16 @@
+{
+  "name": "hunyuan3d-webui",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Standalone white, shadcn-inspired Web UI for Hunyuan3D MCP jobs.",
+  "type": "module",
+  "scripts": {
+    "dev": "node server/mock-mcp-server.mjs",
+    "start": "node server/mock-mcp-server.mjs",
+    "test": "node --test tests/api.test.mjs tests/real-mcp-adapter.test.mjs tests/real-mcp.integration.test.mjs",
+    "test:e2e": "playwright test tests/e2e.spec.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0"
+  }
+}

@@ -12,9 +12,13 @@
 # fine-tuning enabling code and other elements of the foregoing made publicly available
 # by Tencent in accordance with TENCENT HUNYUAN COMMUNITY LICENSE AGREEMENT.
 
+# Modified by Hunyuan-mcp-webui contributors in 2026 for Apple Silicon:
+# device-neutral tensor placement and query-chunked MPS attention.
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+import os
 from typing import Optional, Dict, Tuple, Union, Literal, List, Callable
 from einops import rearrange
 from diffusers.utils import deprecate
@@ -542,9 +546,37 @@ class AttnCore:
             query, key = apply_rope_fn(query, key, head_dim, **kwargs)
 
         # Compute attention
-        hidden_states = F.scaled_dot_product_attention(
-            query, key, value, attn_mask=attention_mask, dropout_p=0.0, is_causal=False
-        )
+        # PyTorch's MPS SDPA path may materialize the complete score matrix and
+        # request tens of gigabytes for Paint's long multi-view sequence. Query
+        # chunking is mathematically equivalent because attention normalizes
+        # each query independently while retaining the complete key/value set.
+        # 4096 balances Metal parallelism and peak memory on a 48 GB M4 Pro
+        # when Paint runs at its native 320 px multi-view resolution.
+        # Override for smaller-memory Macs with HY3D_MPS_ATTENTION_CHUNK_SIZE.
+        chunk_size = int(os.environ.get("HY3D_MPS_ATTENTION_CHUNK_SIZE", "4096"))
+        if query.device.type == "mps" and query.shape[-2] > chunk_size:
+            chunks = []
+            query_length = query.shape[-2]
+            for start in range(0, query_length, chunk_size):
+                end = min(start + chunk_size, query_length)
+                chunk_mask = attention_mask
+                if attention_mask is not None and attention_mask.shape[-2] == query_length:
+                    chunk_mask = attention_mask[..., start:end, :]
+                chunks.append(
+                    F.scaled_dot_product_attention(
+                        query[..., start:end, :],
+                        key,
+                        value,
+                        attn_mask=chunk_mask,
+                        dropout_p=0.0,
+                        is_causal=False,
+                    )
+                )
+            hidden_states = torch.cat(chunks, dim=-2)
+        else:
+            hidden_states = F.scaled_dot_product_attention(
+                query, key, value, attn_mask=attention_mask, dropout_p=0.0, is_causal=False
+            )
 
         return hidden_states, residual, input_ndim, shape_info, batch_size, attn.heads, head_dim
 
@@ -747,7 +779,11 @@ class SelfAttnProcessor2_0(BaseAttnProcessor):
         # Process each PBR setting
         results = []
         for token, pbr_hs in zip(self.pbr_setting, pbr_hidden_states):
-            processed_hs = rearrange(pbr_hs, "b n_pbrs n l c -> (b n_pbrs n) l c").to("cuda:0")
+            # Keep inference on the device selected by the pipeline. The
+            # upstream CUDA-only literal breaks MPS and CPU execution.
+            processed_hs = rearrange(
+                pbr_hs, "b n_pbrs n l c -> (b n_pbrs n) l c"
+            ).to(hidden_states.device)
             result = self.process_single(attn, processed_hs, None, attention_mask, temb, token, False)
             results.append(result)
 

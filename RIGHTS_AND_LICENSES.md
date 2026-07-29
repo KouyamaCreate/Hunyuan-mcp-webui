@@ -18,6 +18,10 @@ the original licenses and notices:
 - [hy3dshape/LICENSE](hy3dshape/LICENSE)
 - [hy3dshape/NOTICE](hy3dshape/NOTICE)
 - [hy3dpaint/LICENSE](hy3dpaint/LICENSE)
+- [LICENSE-HUNYUAN3D-2.0](LICENSE-HUNYUAN3D-2.0)
+- [NOTICE-HUNYUAN3D-2.0](NOTICE-HUNYUAN3D-2.0)
+- [components/shape_worker/hy3dgen/UPSTREAM.md](components/shape_worker/hy3dgen/UPSTREAM.md)
+- [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 
 Those files are intentionally preserved. Modified upstream files contain a
 prominent `Hunyuan-mcp-webui` modification notice. The Tencent license has
@@ -25,6 +29,10 @@ territorial, use, distribution, attribution, trademark, and acceptable-use
 conditions; this project does not waive or reinterpret them. Review the full
 license before distributing or operating the model, especially as a hosted
 service.
+
+The Hunyuan3D-2mv compatibility runtime under
+`components/shape_worker/hy3dgen/shapegen` is vendored from Hunyuan3D-2.0,
+not Hunyuan3D-2.1. Its separate 2.0 license and notice above therefore apply.
 
 The web UI uses these model repositories at runtime and does not redistribute
 their weights:

@@ -1,0 +1,23 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+.env
+.DS_Store
+
+# Generated jobs and heavyweight runtime data.
+jobs/
+outputs/
+*.glb
+*.gltf
+*.bin
+*.safetensors
+*.ckpt
+*.pth
+models/
+hf_cache/
+
+# Local build artifacts.
+build/
+dist/
+*.egg-info/

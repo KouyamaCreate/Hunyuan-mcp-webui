@@ -39,6 +39,12 @@ _PROMPT_SCHEMA = {
     "additionalProperties": False,
 }
 
+_SHAPE_IMAGE_BACKGROUND_INSTRUCTION = (
+    "Isolate the object on a transparent background if alpha is supported; otherwise use a pure white background. "
+    "Do not include a floor, table, platform, horizon line, environment, or cast shadow. "
+    "Show one complete object only, with clean edges and no extra props."
+)
+
 
 def _json_error(message: str, response: dict[str, Any]) -> CodexAppServerError:
     error = response.get("error") or {}
@@ -170,10 +176,11 @@ def generate_codex_image(
     image_request = (
         "Use the native Codex Image Gen capability. Generate exactly one image; "
         "do not merely describe it. Return the generated image.\n"
+        f"{_SHAPE_IMAGE_BACKGROUND_INSTRUCTION}\n"
         f"Image brief: {prompt}"
     )
     if reference is not None:
-        image_request += "\nUse the attached reference image as the same object and change only the requested camera view."
+        image_request += "\nUse the attached reference image as the same object and change only the requested camera view. Keep the isolated background treatment identical."
     input_items: list[dict[str, str]] = [{"type": "text", "text": image_request}]
     if reference is not None:
         input_items.append({"type": "localImage", "path": str(reference)})
@@ -280,10 +287,10 @@ def generate_codex_multiview_images(
     job_dir = Path(output_dir).expanduser().resolve()
     job_dir.mkdir(parents=True, exist_ok=True)
     prompts = {
-        "front": f"{base}. Single object only. Camera: front view, centered orthographic studio product render.",
-        "left": f"{base}. Use the reference image as the exact same object. Camera: left side view, 90 degrees, centered orthographic studio product render.",
-        "back": f"{base}. Use the reference image as the exact same object. Camera: back view, 180 degrees, centered orthographic studio product render.",
-        "right": f"{base}. Use the reference image as the exact same object. Camera: right side view, 270 degrees, centered orthographic studio product render.",
+        "front": f"{base}. {_SHAPE_IMAGE_BACKGROUND_INSTRUCTION} Camera: front view, centered orthographic studio product render.",
+        "left": f"{base}. {_SHAPE_IMAGE_BACKGROUND_INSTRUCTION} Use the reference image as the exact same object. Camera: left side view, 90 degrees, centered orthographic studio product render.",
+        "back": f"{base}. {_SHAPE_IMAGE_BACKGROUND_INSTRUCTION} Use the reference image as the exact same object. Camera: back view, 180 degrees, centered orthographic studio product render.",
+        "right": f"{base}. {_SHAPE_IMAGE_BACKGROUND_INSTRUCTION} Use the reference image as the exact same object. Camera: right side view, 270 degrees, centered orthographic studio product render.",
     }
     paths: dict[str, Path] = {}
     front = generate_codex_image(
@@ -321,6 +328,7 @@ def expand_multiview_prompt(prompt: str, cwd: Path | None = None, timeout: float
         "Create four image-generation prompts for the same single 3D asset. "
         "The images will be rendered separately and sent to Hunyuan3D-2mv. "
         "Keep the object identity, materials, proportions, lighting, and white background identical. "
+        "Prefer a transparent background; otherwise use pure white with no floor, table, platform, horizon, or cast shadow. "
         "Only the camera direction changes: front, left (90 degrees), back (180 degrees), right (270 degrees). "
         "Use concise English prompts. Do not add text, labels, people, or extra objects. "
         "Return only a JSON object with exactly these string keys: front, left, back, right.\n\n"

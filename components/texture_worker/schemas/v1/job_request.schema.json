@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:hunyuan3d:pipeline:job-request:1.0.0",
+  "title": "Hunyuan3D pipeline job request",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "job_id", "worker", "operation", "input"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "job_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+    },
+    "worker": {
+      "enum": ["image", "shape", "texture", "blender", "threejs", "unity"]
+    },
+    "operation": {
+      "enum": [
+        "generate_reference_single",
+        "generate_reference_multiview",
+        "generate_shape_single",
+        "generate_shape_multiview",
+        "generate_texture",
+        "process_static_asset",
+        "rig_humanoid",
+        "import_threejs",
+        "import_unity"
+      ]
+    },
+    "input": {"type": "object"},
+    "options": {"type": "object", "default": {}},
+    "output": {"type": "object", "default": {}},
+    "metadata": {"type": "object", "default": {}}
+  }
+}

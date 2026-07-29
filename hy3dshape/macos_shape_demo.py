@@ -1,4 +1,7 @@
-"""Small Apple Silicon entry point for Hunyuan3D-Shape-2.1."""
+"""Small Apple Silicon entry point for Hunyuan3D-Shape-2.1.
+
+Hunyuan-mcp-webui integration file, modified in 2026 for MPS/CPU selection.
+"""
 
 from __future__ import annotations
 
@@ -34,9 +37,9 @@ def main() -> None:
     parser.add_argument("--subfolder", default="hunyuan3d-dit-v2-1")
     parser.add_argument("--device", default="auto", choices=("auto", "mps", "cpu"))
     parser.add_argument("--dtype", default="float16", choices=("float16", "float32"))
-    parser.add_argument("--steps", type=int, default=50)
-    parser.add_argument("--octree-resolution", type=int, default=384)
-    parser.add_argument("--num-chunks", type=int, default=8000)
+    parser.add_argument("--steps", type=int, default=30)
+    parser.add_argument("--octree-resolution", type=int, default=256)
+    parser.add_argument("--num-chunks", type=int, default=20000)
     args = parser.parse_args()
 
     device = choose_device(args.device)

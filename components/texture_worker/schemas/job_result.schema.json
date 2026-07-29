@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://local.hunyuan3d/texture-worker/job_result/v1",
+  "title": "Hunyuan3D Texture Worker job_result",
+  "type": "object",
+  "required": ["schema_version", "job_id", "status", "started_at", "finished_at", "timing", "artifacts", "textures", "mesh", "errors"],
+  "properties": {
+    "schema_version": {"const": "texture-worker/v1"},
+    "job_id": {"type": "string"},
+    "status": {"enum": ["succeeded", "failed"]},
+    "started_at": {"type": "string"},
+    "finished_at": {"type": "string"},
+    "timing": {"type": "object", "required": ["duration_sec"], "properties": {"duration_sec": {"type": ["number", "null"]}}},
+    "execution": {"type": "object"},
+    "artifacts": {"type": "array"},
+    "textures": {"type": "array"},
+    "mesh": {"type": "object", "properties": {"geometry_preserved": {"type": "boolean"}}},
+    "warnings": {"type": "array", "items": {"type": "string"}},
+    "errors": {"type": "array"}
+  },
+  "additionalProperties": true
+}

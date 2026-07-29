@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/hunyuan3d-shape-worker/job_result.schema.json",
+  "title": "Hunyuan3D Shape Worker job result",
+  "type": "object",
+  "required": ["schema_version", "job_id", "status", "mode", "output", "warnings"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "job_id": {"type": "string", "minLength": 1},
+    "status": {"enum": ["completed", "failed"]},
+    "mode": {"enum": ["single_image", "multiview"]},
+    "output": {
+      "type": "object",
+      "required": ["glb_path", "result_path"],
+      "properties": {
+        "glb_path": {"type": "string", "minLength": 1},
+        "result_path": {"type": "string", "minLength": 1}
+      }
+    },
+    "warnings": {"type": "array", "items": {"type": "string"}},
+    "metrics": {"type": "object"},
+    "error": {"type": "object"}
+  }
+}

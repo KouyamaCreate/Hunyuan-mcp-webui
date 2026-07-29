@@ -1,0 +1,2 @@
+# Install the platform-specific runtime requirements for real inference.
+-r requirements-macos.txt

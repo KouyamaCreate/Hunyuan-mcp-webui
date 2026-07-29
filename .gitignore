@@ -5,6 +5,9 @@ __pycache__/
 
 # C extensions
 *.so
+/mr_combined.png
+/temp.glb
+/texture/
 
 # Distribution / packaging
 .Python
@@ -188,3 +191,18 @@ demo_textured_roughness.jpg
 demo_untextured.glb
 white_mesh_remesh.obj
 hy3dpaint/ckpt/
+*.safetensors
+*.ckpt
+*.pt
+*.pth
+*.glb
+*.gltf
+*.blend
+
+# Integrated role components
+components/**/__pycache__/
+components/**/.pytest_cache/
+components/**/.venv/
+frontend/node_modules/
+frontend/test-results/
+frontend/playwright-report/

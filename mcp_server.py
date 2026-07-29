@@ -11,6 +11,7 @@ import argparse
 import base64
 import binascii
 import io
+import json
 import os
 import sys
 import threading
@@ -22,6 +23,10 @@ from typing import Any, Optional
 os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
 
 from mcp.server.fastmcp import FastMCP
+
+from pipeline_contracts import contract_info as get_contract_info
+from pipeline_contracts import validate_payload
+from worker_registry import check_worker_health, registry_info, run_worker_job
 
 
 ROOT = Path(__file__).resolve().parent
@@ -40,6 +45,8 @@ mcp = FastMCP(
 
 _PIPELINE_CACHE: dict[tuple[str, str, str, str], Any] = {}
 _PIPELINE_LOCK = threading.RLock()
+_BACKGROUND_REMOVER: Any = None
+_BACKGROUND_REMOVER_LOCK = threading.RLock()
 _INFERENCE_LOCK = threading.Lock()
 
 
@@ -128,6 +135,59 @@ def _mesh_counts(mesh: Any) -> tuple[int, int]:
     return int(len(vertices)) if vertices is not None else 0, int(len(faces)) if faces is not None else 0
 
 
+def _background_removal_enabled() -> bool:
+    value = os.environ.get("HY3D_REMOVE_BACKGROUND", "1").strip().lower()
+    return value not in {"0", "false", "no", "off"}
+
+
+def _get_background_remover() -> Any:
+    global _BACKGROUND_REMOVER
+    with _BACKGROUND_REMOVER_LOCK:
+        if _BACKGROUND_REMOVER is None:
+            # rembg can print model-download progress. Keep MCP stdout clean.
+            with redirect_stdout(sys.stderr):
+                from hy3dshape.rembg import BackgroundRemover
+
+                _BACKGROUND_REMOVER = BackgroundRemover()
+        return _BACKGROUND_REMOVER
+
+
+def _prepare_shape_image(image: Any) -> Any:
+    """Return an RGBA image whose alpha contains only the foreground object."""
+
+    from PIL import Image
+
+    if isinstance(image, (str, Path)):
+        image = Image.open(image)
+    if not isinstance(image, Image.Image):
+        return image
+
+    image = image.convert("RGBA")
+    if not _background_removal_enabled():
+        return image
+
+    alpha = image.getchannel("A")
+    if alpha.getextrema() != (255, 255):
+        return image
+
+    with redirect_stdout(sys.stderr):
+        return _get_background_remover()(image.convert("RGB")).convert("RGBA")
+
+
+def prepare_shape_image(image: Any, output_path: str | Path = "") -> Any:
+    """Prepare an input image for Shape inference and optionally save it."""
+
+    prepared = _prepare_shape_image(image)
+    if output_path:
+        output = Path(output_path).expanduser().resolve()
+        output.parent.mkdir(parents=True, exist_ok=True)
+        if hasattr(prepared, "save"):
+            prepared.save(output, format="PNG")
+        else:
+            raise TypeError("Shape input must be a PIL image or a readable image path")
+    return prepared
+
+
 def _validate_shape_options(dtype: str, steps: int, octree_resolution: int, num_chunks: int, seed: int) -> None:
     if dtype not in {"float16", "float32"}:
         raise ValueError("dtype must be float16 or float32")
@@ -157,6 +217,11 @@ def _generate_shape_from_input(
     actual_device = _choose_device(device)
     actual_dtype = dtype if actual_device != "cpu" else "float32"
     pipeline = _load_pipeline(model_path, subfolder, actual_device, actual_dtype)
+
+    if isinstance(image, dict):
+        image = {name: _prepare_shape_image(value) for name, value in image.items()}
+    else:
+        image = _prepare_shape_image(image)
 
     import torch
 
@@ -197,11 +262,11 @@ def generate_shape_from_views(
     subfolder: str = "hunyuan3d-dit-v2-mv",
     device: str = "auto",
     dtype: str = "float16",
-    steps: int = 5,
+    steps: int = 30,
     guidance_scale: float = 7.5,
     seed: int = 1234,
-    octree_resolution: int = 128,
-    num_chunks: int = 512,
+    octree_resolution: int = 256,
+    num_chunks: int = 20000,
 ) -> dict[str, Any]:
     """Generate a GLB from a front/left/back/right multiview image mapping.
 
@@ -242,6 +307,69 @@ def generate_shape_from_views(
     )
     result["views"] = sorted(normalized)
     return result
+
+
+@mcp.tool()
+def pipeline_contract_info() -> dict[str, Any]:
+    """Return canonical cross-project schema names, version, and local paths."""
+
+    return get_contract_info()
+
+
+@mcp.tool()
+def validate_pipeline_contract(
+    schema_name: str,
+    payload_json: str = "",
+    payload_path: str = "",
+) -> dict[str, Any]:
+    """Validate a job request, job result, or asset manifest against MCP v1."""
+
+    if bool(payload_json) == bool(payload_path):
+        raise ValueError("Provide exactly one of payload_json or payload_path")
+    if payload_path:
+        path = Path(payload_path).expanduser()
+        if not path.is_absolute():
+            path = ROOT / path
+        path = path.resolve()
+        if not path.is_file():
+            raise FileNotFoundError(f"Contract payload was not found: {path}")
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    else:
+        payload = json.loads(payload_json)
+    if not isinstance(payload, dict):
+        raise ValueError("Contract payload must be a JSON object")
+    errors = validate_payload(schema_name, payload)
+    return {
+        "schema_name": schema_name,
+        "schema_version": "1.0.0",
+        "valid": not errors,
+        "errors": errors,
+    }
+
+
+@mcp.tool()
+def worker_registry() -> dict[str, Any]:
+    """Discover configured sibling Worker projects without importing their models."""
+
+    return registry_info(ROOT)
+
+
+@mcp.tool()
+def worker_health(worker: str, timeout_seconds: int = 30) -> dict[str, Any]:
+    """Run one Worker health command and return its machine-readable result."""
+
+    return check_worker_health(worker, ROOT, timeout_seconds)
+
+
+@mcp.tool()
+def execute_worker_job(
+    worker: str,
+    request_path: str,
+    timeout_seconds: int = 14400,
+) -> dict[str, Any]:
+    """Synchronously run a canonical v1 Worker request and validate its result."""
+
+    return run_worker_job(worker, request_path, ROOT, timeout_seconds)
 
 
 @mcp.tool()
@@ -290,11 +418,11 @@ def generate_shape(
     subfolder: str = "hunyuan3d-dit-v2-1",
     device: str = "auto",
     dtype: str = "float16",
-    steps: int = 50,
+    steps: int = 30,
     guidance_scale: float = 7.5,
     seed: int = 1234,
-    octree_resolution: int = 384,
-    num_chunks: int = 8000,
+    octree_resolution: int = 256,
+    num_chunks: int = 20000,
 ) -> dict[str, Any]:
     """Generate an untextured GLB from a local image or base64-encoded image.
 
@@ -334,11 +462,11 @@ def generate_shape_multiview(
     subfolder: str = "hunyuan3d-dit-v2-mv",
     device: str = "auto",
     dtype: str = "float16",
-    steps: int = 5,
+    steps: int = 30,
     guidance_scale: float = 7.5,
     seed: int = 1234,
-    octree_resolution: int = 128,
-    num_chunks: int = 512,
+    octree_resolution: int = 256,
+    num_chunks: int = 20000,
 ) -> dict[str, Any]:
     """Generate a GLB from any supplied front/left/back/right image paths."""
 

@@ -1,0 +1,14 @@
+# Core worker has no mandatory third-party dependency; mock mode runs on the
+# Python standard library. Install this file only when running Paint 2.1.
+Pillow>=10
+numpy>=1.26
+torch>=2.5
+torchvision>=0.20
+diffusers>=0.31
+transformers>=4.46
+huggingface-hub>=0.26
+omegaconf>=2.3
+trimesh>=4.5
+opencv-python>=4.10
+realesrgan>=0.3.0
+basicsr>=1.4.2

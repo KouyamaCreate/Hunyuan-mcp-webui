@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:hunyuan3d:pipeline:asset-manifest:1.0.0",
+  "title": "Hunyuan3D asset manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "asset_id",
+    "revision",
+    "category",
+    "stage",
+    "coordinate_system",
+    "artifacts"
+  ],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "asset_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+    },
+    "revision": {"type": "integer", "minimum": 1},
+    "category": {
+      "enum": ["prop", "character", "environment", "vehicle", "unknown"]
+    },
+    "stage": {
+      "enum": [
+        "requested",
+        "reference_images_generated",
+        "shape_generated",
+        "textured",
+        "processed",
+        "rigged",
+        "game_imported",
+        "qa_passed",
+        "failed"
+      ]
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "prompt": {"type": "string"},
+        "reference_artifact_ids": {
+          "type": "array",
+          "items": {"type": "string"}
+        },
+        "models": {"type": "array", "items": {"type": "object"}},
+        "licenses": {"type": "array", "items": {"type": "object"}}
+      }
+    },
+    "coordinate_system": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["unit", "forward", "up"],
+      "properties": {
+        "unit": {"const": "meter"},
+        "forward": {"enum": ["+X", "+Y", "+Z", "-X", "-Y", "-Z"]},
+        "up": {"enum": ["+X", "+Y", "+Z", "-X", "-Y", "-Z"]}
+      }
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/artifact"}
+    },
+    "mesh": {"type": "object", "additionalProperties": true},
+    "materials": {"type": "object", "additionalProperties": true},
+    "rigging": {"type": "object", "additionalProperties": true},
+    "qa": {"type": "object", "additionalProperties": true},
+    "consumer_overrides": {"type": "object", "additionalProperties": true}
+  },
+  "$defs": {
+    "relativePath": {
+      "type": "string",
+      "minLength": 1,
+      "not": {
+        "pattern": "^(?:[A-Za-z]:[\\\\/]|/|~|\\\\\\\\|\\.{1,2}(?:/|$))"
+      },
+      "pattern": "^(?!.*(?:^|/)\\.\\.(?:/|$)).+$"
+    },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "role", "path"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "kind": {
+          "enum": [
+            "image",
+            "mesh",
+            "texture",
+            "manifest",
+            "qa_report",
+            "collider",
+            "animation",
+            "log",
+            "other"
+          ]
+        },
+        "role": {"type": "string", "minLength": 1},
+        "path": {"$ref": "#/$defs/relativePath"},
+        "media_type": {"type": "string"},
+        "sha256": {"type": "string", "pattern": "^[A-Fa-f0-9]{64}$"},
+        "metadata": {"type": "object"}
+      }
+    }
+  }
+}

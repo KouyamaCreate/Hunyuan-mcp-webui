@@ -20,25 +20,31 @@ export UV_CACHE_DIR="${UV_CACHE_DIR_VALUE}"
 export CMAKE_POLICY_VERSION_MINIMUM="${CMAKE_POLICY_VERSION_MINIMUM:-3.5}"
 export CMAKE_GENERATOR="${CMAKE_GENERATOR:-Unix Makefiles}"
 
-echo "[1/6] Installing Python ${PYTHON_VERSION}..."
+echo "[1/7] Installing Python ${PYTHON_VERSION}..."
 uv python install "${PYTHON_VERSION}"
 
-echo "[2/6] Creating ${VENV_DIR}..."
+echo "[2/7] Creating ${VENV_DIR}..."
 uv venv --python "${PYTHON_VERSION}" "${VENV_DIR}"
 
-echo "[3/6] Installing Python dependencies..."
+echo "[3/7] Installing Python dependencies..."
 uv pip install --python "${VENV_DIR}/bin/python" --upgrade pip setuptools wheel
 uv pip install --python "${VENV_DIR}/bin/python" -r "${ROOT_DIR}/requirements-macos.txt"
 
-echo "[4/6] Building xatlas for Apple Silicon..."
+echo "[4/7] Building xatlas for Apple Silicon..."
 export PATH="${VENV_DIR}/bin:${PATH}"
 uv pip install --python "${VENV_DIR}/bin/python" --no-build-isolation xatlas==0.0.9
 
-echo "[5/6] Building the CPU custom rasterizer..."
+echo "[5/7] Building the CPU custom rasterizer..."
 export MAX_JOBS="${MAX_JOBS:-4}"
 uv pip install --python "${VENV_DIR}/bin/python" --no-build-isolation -e "${ROOT_DIR}/hy3dpaint/custom_rasterizer"
 
-echo "[6/6] Preparing the optional Real-ESRGAN checkpoint..."
+echo "[6/7] Building the mesh-aware UV inpaint extension..."
+(
+  cd "${ROOT_DIR}/hy3dpaint/DifferentiableRenderer"
+  PYTHON_BIN="${VENV_DIR}/bin/python" bash ./compile_mesh_painter.sh
+)
+
+echo "[7/7] Preparing the optional Real-ESRGAN checkpoint..."
 mkdir -p "${ROOT_DIR}/hy3dpaint/ckpt"
 if [[ ! -f "${ROOT_DIR}/hy3dpaint/ckpt/RealESRGAN_x4plus.pth" ]]; then
   curl -fL --retry 3 \

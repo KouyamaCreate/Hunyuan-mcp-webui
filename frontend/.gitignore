@@ -1,0 +1,21 @@
+node_modules/
+dist/
+.playwright/
+test-results/
+playwright-report/
+.DS_Store
+
+# Generated assets and model files belong in Hunyuan3D-workspace, never in Git.
+artifacts/
+outputs/
+*.glb
+*.gltf
+*.bin
+*.safetensors
+*.ckpt
+*.pth
+*.pt
+*.onnx
+*.png
+*.jpg
+*.jpeg

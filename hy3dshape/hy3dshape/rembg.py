@@ -12,7 +12,19 @@
 # fine-tuning enabling code and other elements of the foregoing made publicly available
 # by Tencent in accordance with TENCENT HUNYUAN COMMUNITY LICENSE AGREEMENT.
 
+# Modified by Hunyuan-mcp-webui contributors in 2026 for macOS:
+# disable incompatible pymatting/numba JIT before importing rembg.
+
+import os
+
 from PIL import Image
+
+# The macOS wheel combination used by this project can make pymatting's
+# numba cache fail at import time ("no locator available"). Background
+# removal is a preprocessing step, so correctness is preferable to JIT speed
+# here. This must be set before importing rembg/pymatting.
+os.environ.setdefault("NUMBA_DISABLE_JIT", "1")
+
 from rembg import remove, new_session
 
 

@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/hunyuan3d-shape-worker/job_request.schema.json",
+  "title": "Hunyuan3D Shape Worker job request",
+  "type": "object",
+  "required": ["mode", "input"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "job_id": {"type": "string", "minLength": 1},
+    "mode": {"enum": ["single_image", "multiview"]},
+    "profile": {"enum": ["balanced", "quality", "preview"]},
+    "input": {"type": "object"},
+    "options": {"type": "object"},
+    "model": {"type": "object"},
+    "output": {"type": "object"}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"mode": {"const": "single_image"}}},
+      "then": {
+        "properties": {
+          "input": {
+            "required": ["image_path"],
+            "properties": {"image_path": {"type": "string", "minLength": 1}}
+          }
+        }
+      }
+    },
+    {
+      "if": {"properties": {"mode": {"const": "multiview"}}},
+      "then": {
+        "properties": {
+          "input": {
+            "required": ["views"],
+            "properties": {
+              "views": {
+                "type": "object",
+                "minProperties": 1,
+                "propertyNames": {"enum": ["front", "left", "back", "right"]},
+                "additionalProperties": {"type": "string", "minLength": 1}
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+env/
+.DS_Store
+
+# Runtime jobs and generated images. Keep these outside Git.
+jobs/
+workspace/
+outputs/
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+*.glb
+*.safetensors
+*.ckpt
+*.bin
