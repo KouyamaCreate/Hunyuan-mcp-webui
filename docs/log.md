@@ -236,3 +236,4 @@
 - 全repoでREADME、license/notice、third-party notice、SECURITY、CONTRIBUTING、CI、生成物・weights・secret除外を整備した。
 - 認証helperを無効化したfresh cloneで、MCP軽量test、Processing公開監査/test、Game contract/Unity静的/Three.js unit/build/browser E2Eを再実行した。
 - 旧6repoはsource path照合後、復元可能な`~/.Trash/Hunyuan3D-pre-consolidation-20260730-0138/`へ移動した。
+- 公開後CIのfresh Pythonに`jsonschema`がなかったため、軽量test dependencyのinstall stepを追加した。
