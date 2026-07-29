@@ -6,59 +6,78 @@
   <title>Hunyuan-mcp-webui</title>
   <script type="module" src="https://unpkg.com/@google/model-viewer@3.1.1/dist/model-viewer.min.js"></script>
   <style>
-    :root { color-scheme: dark; --bg: #090b10; --panel: #11151d; --line: #252c39; --muted: #8b96a8; --text: #eef2f7; --accent: #9ee7c2; --accent-2: #6cbcff; }
+    :root {
+      color-scheme: light;
+      --background: #ffffff;
+      --foreground: #09090b;
+      --card: #ffffff;
+      --muted: #71717a;
+      --muted-surface: #f4f4f5;
+      --border: #e4e4e7;
+      --input: #e4e4e7;
+      --primary: #18181b;
+      --primary-foreground: #fafafa;
+      --ring: #a1a1aa;
+      --radius: 10px;
+    }
     * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; background: radial-gradient(circle at 75% 0%, #182334 0, var(--bg) 42rem); color: var(--text); font: 15px/1.5 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; }
-    .shell { max-width: 1440px; margin: 0 auto; padding: 32px 24px 48px; }
-    header { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 28px; }
-    .eyebrow { color: var(--accent); letter-spacing: .12em; text-transform: uppercase; font-size: 11px; font-weight: 700; }
-    h1 { margin: 5px 0 4px; font-size: clamp(28px, 4vw, 48px); line-height: 1.08; letter-spacing: -.04em; }
-    .lead { margin: 0; color: var(--muted); max-width: 650px; }
-    .health { border: 1px solid var(--line); border-radius: 999px; padding: 8px 13px; color: var(--muted); white-space: nowrap; font-size: 12px; }
-    .health.ok { color: var(--accent); border-color: #275341; }
-    .layout { display: grid; grid-template-columns: minmax(320px, .86fr) minmax(420px, 1.14fr); gap: 18px; align-items: start; }
-    .panel { background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line); border-radius: 20px; padding: 20px; box-shadow: 0 18px 70px #0005; }
-    .panel h2 { margin: 0 0 4px; font-size: 18px; letter-spacing: -.02em; }
-    .sub { color: var(--muted); margin: 0 0 18px; font-size: 13px; }
-    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+    body { margin: 0; min-height: 100vh; background: var(--background); color: var(--foreground); font: 14px/1.5 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
     button, select, input, textarea { font: inherit; }
     button { cursor: pointer; }
-    .tab { border: 1px solid var(--line); border-radius: 12px; background: #0d1118; color: var(--muted); padding: 11px 10px; text-align: left; }
-    .tab.active { color: var(--text); border-color: #477b69; background: #14241e; }
+    button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+    .shell { max-width: 1280px; margin: 0 auto; padding: 40px 24px 56px; }
+    header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-bottom: 32px; }
+    .eyebrow { color: var(--muted); letter-spacing: .12em; text-transform: uppercase; font-size: 11px; font-weight: 600; }
+    h1 { margin: 6px 0 7px; font-size: clamp(28px, 4vw, 42px); line-height: 1.08; letter-spacing: -.04em; }
+    .lead { margin: 0; color: var(--muted); max-width: 680px; }
+    .health { border: 1px solid var(--border); border-radius: 999px; padding: 7px 12px; color: var(--muted); white-space: nowrap; font-size: 12px; background: #fff; }
+    .health.ok { color: #166534; border-color: #bbf7d0; background: #f0fdf4; }
+    .layout { display: grid; grid-template-columns: minmax(320px, .86fr) minmax(420px, 1.14fr); gap: 24px; align-items: start; }
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: calc(var(--radius) + 2px); padding: 24px; box-shadow: 0 1px 2px rgba(0, 0, 0, .04); }
+    .panel h2 { margin: 0 0 4px; font-size: 18px; letter-spacing: -.02em; }
+    .sub { color: var(--muted); margin: 0 0 20px; font-size: 13px; }
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 20px; }
+    .tab { min-height: 70px; border: 1px solid var(--border); border-radius: var(--radius); background: #fff; color: var(--muted); padding: 11px 12px; text-align: left; transition: background .15s ease, border-color .15s ease, color .15s ease; }
+    .tab:hover { background: var(--muted-surface); color: var(--foreground); }
+    .tab.active { color: var(--foreground); border-color: #a1a1aa; background: var(--muted-surface); box-shadow: 0 0 0 1px rgba(24, 24, 27, .04); }
     .tab strong { display: block; font-size: 13px; color: inherit; }
-    .tab span { display: block; font-size: 11px; margin-top: 3px; }
-    .drop { border: 1px dashed #496176; border-radius: 16px; padding: 28px 18px; text-align: center; background: #0c1118; transition: .2s ease; }
-    .drop.over { border-color: var(--accent-2); background: #132235; }
+    .tab span { display: block; font-size: 11px; margin-top: 4px; }
+    .drop { border: 1px dashed #a1a1aa; border-radius: var(--radius); padding: 28px 18px; text-align: center; background: #fafafa; transition: .2s ease; }
+    .drop.over { border-color: #52525b; background: #f4f4f5; }
     .drop.has-file { padding: 12px; }
-    .drop img { display: block; width: 100%; max-height: 260px; object-fit: contain; border-radius: 10px; background: #080a0e; margin-bottom: 10px; }
-    .drop-title { font-weight: 650; }
+    .drop img { display: block; width: 100%; max-height: 260px; object-fit: contain; border-radius: 7px; background: #f4f4f5; margin-bottom: 10px; }
+    .drop-title { font-weight: 600; }
     .drop-note { color: var(--muted); font-size: 12px; margin-top: 5px; }
-    .file-button, .primary { border: 0; border-radius: 11px; padding: 12px 16px; font-weight: 700; }
-    .file-button { background: #263448; color: var(--text); margin-top: 14px; }
-    .primary { width: 100%; background: var(--accent); color: #07140d; margin-top: 17px; }
-    .primary:disabled { opacity: .45; cursor: wait; }
-    textarea, select, input[type=number] { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 10px 11px; background: #0a0e14; color: var(--text); outline: none; }
-    textarea:focus, select:focus, input:focus { border-color: #5f9ac1; }
+    .file-button, .primary { border: 1px solid transparent; border-radius: var(--radius); padding: 10px 16px; font-weight: 600; transition: opacity .15s ease, background .15s ease; }
+    .file-button { background: #fff; border-color: var(--border); color: var(--foreground); margin-top: 14px; box-shadow: 0 1px 2px rgba(0, 0, 0, .04); }
+    .file-button:hover { background: var(--muted-surface); }
+    .primary { width: 100%; background: var(--primary); color: var(--primary-foreground); margin-top: 20px; }
+    .primary:hover { background: #27272a; }
+    .primary:disabled { opacity: .5; cursor: wait; }
+    textarea, select, input[type=number] { width: 100%; border: 1px solid var(--input); border-radius: var(--radius); padding: 9px 11px; background: #fff; color: var(--foreground); outline: none; }
+    textarea:focus, select:focus, input:focus { border-color: var(--ring); box-shadow: 0 0 0 2px rgba(161, 161, 170, .2); }
     textarea { min-height: 128px; resize: vertical; }
-    label { display: block; color: var(--muted); font-size: 12px; margin: 0 0 7px; }
-    .field { margin-top: 15px; }
+    label { display: block; color: var(--foreground); font-size: 12px; font-weight: 500; margin: 0 0 7px; }
+    .field { margin-top: 16px; }
     .settings { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .hint { color: var(--muted); font-size: 12px; margin: 13px 0 0; }
     .hidden { display: none !important; }
-    .progress-wrap { margin-top: 18px; }
+    .progress-wrap { margin-top: 20px; }
     .progress-line { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
-    .progress-line span:last-child { color: var(--accent); }
-    progress { width: 100%; height: 8px; margin-top: 9px; accent-color: var(--accent); }
+    .progress-line span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; }
+    progress { width: 100%; height: 8px; margin-top: 9px; accent-color: #18181b; }
     .view-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 16px; }
-    .view-card { background: #0a0e14; border: 1px solid var(--line); border-radius: 11px; overflow: hidden; }
-    .view-card img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; background: #fff; }
+    .view-card { background: #fff; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+    .view-card img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; background: #fafafa; }
     .view-card span { display: block; color: var(--muted); font-size: 11px; padding: 6px 8px; }
-    model-viewer { width: 100%; height: min(68vh, 690px); min-height: 430px; border-radius: 14px; background: radial-gradient(circle at 50% 34%, #25344a 0, #0a0d13 68%); }
-    .viewer-empty { min-height: 430px; border: 1px dashed var(--line); border-radius: 14px; display: grid; place-items: center; color: var(--muted); text-align: center; padding: 40px; }
+    model-viewer { width: 100%; height: min(68vh, 690px); min-height: 430px; border: 1px solid var(--border); border-radius: var(--radius); background: #f4f4f5; }
+    .viewer-empty { min-height: 430px; border: 1px dashed var(--border); border-radius: var(--radius); display: grid; place-items: center; color: var(--muted); text-align: center; padding: 40px; background: #fafafa; }
     .result-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 14px; }
-    .download { color: #07140d; background: var(--accent); border-radius: 10px; padding: 9px 13px; text-decoration: none; font-weight: 700; font-size: 12px; }
-    .error { color: #ff9a9a; white-space: pre-wrap; }
+    .download { color: var(--primary-foreground); background: var(--primary); border-radius: 8px; padding: 8px 12px; text-decoration: none; font-weight: 600; font-size: 12px; }
+    .download:hover { background: #27272a; }
+    .error { color: #b91c1c; white-space: pre-wrap; }
     @media (max-width: 880px) { .layout { grid-template-columns: 1fr; } header { display: block; } .health { display: inline-block; margin-top: 15px; } model-viewer { min-height: 380px; } }
+    @media (max-width: 560px) { .shell { padding: 28px 16px 40px; } .panel { padding: 18px; } .tabs { grid-template-columns: 1fr; } .tab { min-height: auto; } .view-grid { grid-template-columns: repeat(2, 1fr); } .settings { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
@@ -67,7 +86,7 @@
       <div>
         <div class="eyebrow">Local Apple Silicon workflow</div>
         <h1>Hunyuan-mcp-webui</h1>
-        <p class="lead">画像を選ぶか、テキストから4方向の画像を生成して、そのまま3Dモデルへ変換します。</p>
+        <p class="lead">画像を選ぶか、テキストから1枚または4方向の画像を生成して、そのまま3Dモデルへ変換します。</p>
       </div>
       <div id="health" class="health">runtime を確認中…</div>
     </header>
@@ -75,9 +94,10 @@
     <section class="layout">
       <div class="panel">
         <h2>入力</h2>
-        <p class="sub">生成方式を選択してください。</p>
+        <p class="sub">入力方法と3D生成パイプラインを選択してください。</p>
         <div class="tabs">
-          <button type="button" class="tab active" data-mode="prompt"><strong>テキスト → 3D</strong><span>4方向画像を経由</span></button>
+          <button type="button" class="tab active" data-mode="text_multiview"><strong>テキスト → 多方向 → 3D</strong><span>GPT Image 2 + 2mv</span></button>
+          <button type="button" class="tab" data-mode="text_single"><strong>テキスト → 1枚 → 3D</strong><span>GPT Image 2 + 2.1</span></button>
           <button type="button" class="tab" data-mode="image"><strong>画像 → 3D</strong><span>2.1 Shapeモデル</span></button>
         </div>
 
@@ -88,13 +108,13 @@
               <textarea id="prompt" placeholder="例: 白いセラミックの小型ロボット、丸い頭、短い脚、シンプルな工業デザイン"></textarea>
             </div>
             <div class="field">
-              <label for="provider">多方向プロンプトの作成方法</label>
+              <label for="provider">画像生成バックエンド</label>
               <select id="provider">
-                <option value="codex_app_server">Codex app-server + HunyuanDiT（推奨）</option>
+                <option value="codex_image_gpt2">Codex app-server + GPT Image 2（推奨）</option>
                 <option value="local_hunyuan_dit">ローカルHunyuanDiTのみ</option>
               </select>
             </div>
-            <p class="hint">Codex app-serverは1つの説明をfront / left / back / rightへ整理し、画像生成はMac上のHunyuanDiTが行います。</p>
+            <p class="hint">多方向モードはfrontを基準に4方向を生成して2mvへ、1枚モードは1枚の生成画像を2.1 Shapeモデルへ渡します。</p>
           </div>
 
           <div id="image-fields" class="hidden">
@@ -115,7 +135,7 @@
             <div><label for="resolution">octree resolution</label><input id="resolution" type="number" min="64" max="512" step="64" value="128"></div>
             <div><label for="chunks">num chunks</label><input id="chunks" type="number" min="1" value="512"></div>
           </div>
-          <button id="submit" class="primary" type="submit">4方向画像を生成して3Dへ</button>
+          <button id="submit" class="primary" type="submit">GPT Image 2で4方向生成 → 2mv</button>
           <div class="progress-wrap">
             <div class="progress-line"><span id="status-message">待機中</span><span id="status-percent">0%</span></div>
             <progress id="progress" max="100" value="0"></progress>
@@ -126,7 +146,7 @@
 
       <div class="panel">
         <h2>プレビュー</h2>
-        <p class="sub">生成途中は多方向画像、完了後はGLBを表示します。</p>
+        <p class="sub">生成途中の画像を確認し、完了後はGLBを操作できます。</p>
         <div id="viewer-empty" class="viewer-empty">ここに3Dモデルが表示されます</div>
         <model-viewer id="viewer" class="hidden" camera-controls auto-rotate shadow-intensity="1.1" exposure="1.05" ar alt="Hunyuan-mcp-webui生成モデル"></model-viewer>
         <div id="view-grid" class="view-grid"></div>
@@ -140,16 +160,21 @@
 
   <script>
     const $ = (id) => document.getElementById(id);
-    let mode = 'prompt';
+    let mode = 'text_multiview';
     let selectedFile = null;
     let pollTimer = null;
 
     function setMode(next) {
       mode = next;
       document.querySelectorAll('.tab').forEach((tab) => tab.classList.toggle('active', tab.dataset.mode === mode));
-      $('prompt-fields').classList.toggle('hidden', mode !== 'prompt');
+      $('prompt-fields').classList.toggle('hidden', mode === 'image');
       $('image-fields').classList.toggle('hidden', mode !== 'image');
-      $('submit').textContent = mode === 'prompt' ? '4方向画像を生成して3Dへ' : '画像から3Dを生成';
+      const labels = {
+        text_multiview: 'GPT Image 2で4方向生成 → 2mv',
+        text_single: 'GPT Image 2で1枚生成 → 2.1',
+        image: '画像から2.1で3D生成',
+      };
+      $('submit').textContent = labels[mode];
     }
     document.querySelectorAll('.tab').forEach((tab) => tab.addEventListener('click', () => setMode(tab.dataset.mode)));
 
@@ -216,7 +241,7 @@
     $('job-form').addEventListener('submit', async (event) => {
       event.preventDefault();
       $('error').textContent = '';
-      if (mode === 'prompt' && !$('prompt').value.trim()) { $('error').textContent = 'プロンプトを入力してください'; return; }
+      if (mode !== 'image' && !$('prompt').value.trim()) { $('error').textContent = 'プロンプトを入力してください'; return; }
       if (mode === 'image' && !selectedFile) { $('error').textContent = '画像を選択してください'; return; }
       $('submit').disabled = true;
       $('result-bar').classList.add('hidden');

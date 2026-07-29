@@ -14,7 +14,11 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse
 from PIL import Image
 
-from codex_app_server_client import CodexAppServerError, expand_multiview_prompt
+from codex_app_server_client import (
+    CodexAppServerError,
+    generate_codex_image,
+    generate_codex_multiview_images,
+)
 from mcp_server import generate_shape, generate_shape_from_views
 
 
@@ -27,6 +31,7 @@ SHAPE_MODEL = os.environ.get("HY3D_SHAPE_MODEL", "tencent/Hunyuan3D-2.1")
 SHAPE_SUBFOLDER = os.environ.get("HY3D_SHAPE_SUBFOLDER", "hunyuan3d-dit-v2-1")
 MV_MODEL = os.environ.get("HY3D_MV_MODEL", "tencent/Hunyuan3D-2mv")
 MV_SUBFOLDER = os.environ.get("HY3D_MV_SUBFOLDER", "hunyuan3d-dit-v2-mv")
+CODEX_IMAGE_MODEL = os.environ.get("HY3D_CODEX_IMAGE_MODEL", "gpt-image-2")
 T2I_MODEL = os.environ.get(
     "HY3D_T2I_MODEL", "Tencent-Hunyuan/HunyuanDiT-v1.1-Diffusers-Distilled"
 )
@@ -120,33 +125,80 @@ def _run_job(job_id: str) -> None:
                 num_chunks=job["num_chunks"],
             )
             _set_job(job_id, output_path=result["output_path"], result=result)
-        else:
-            _set_job(job_id, stage="prompt", progress=5, message="プロンプトを多方向用に整理しています")
-            if job["provider"] == "codex_app_server":
-                view_prompts = expand_multiview_prompt(job["prompt"], cwd=ROOT)
+        elif job["mode"] == "text_single":
+            _set_job(job_id, stage="image_generation", progress=10, message="GPT Image 2で画像を生成しています")
+            image_path = job_dir / "generated.png"
+            if job["provider"] == "codex_image_gpt2":
+                generate_codex_image(
+                    job["prompt"],
+                    image_path,
+                    model=CODEX_IMAGE_MODEL,
+                    cwd=ROOT,
+                )
             else:
-                view_prompts = _local_view_prompts(job["prompt"])
-
-            _set_job(job_id, stage="multiview_generation", progress=12, message="4方向の画像を生成しています")
-            worker = _get_t2i_worker()
-            view_paths: dict[str, str] = {}
-            for index, view_name in enumerate(VIEW_NAMES):
+                worker = _get_t2i_worker()
                 image = worker(
-                    view_prompts[view_name],
-                    seed=job["seed"] + index,
+                    job["prompt"],
+                    seed=job["seed"],
                     num_inference_steps=job["t2i_steps"],
                     width=job["image_size"],
                     height=job["image_size"],
                 )
-                view_path = job_dir / f"{view_name}.png"
-                image.save(view_path)
-                view_paths[view_name] = str(view_path)
-                _set_job(
-                    job_id,
-                    progress=12 + int((index + 1) * 48 / len(VIEW_NAMES)),
-                    view_paths=view_paths,
-                    message=f"{view_name}ビューを生成しました",
+                image.save(image_path)
+            view_paths = {"input": str(image_path)}
+            _set_job(job_id, progress=50, view_paths=view_paths, message="画像から3Dモデルを生成しています")
+            result = generate_shape(
+                image_path=str(image_path),
+                output_path=str(job_dir / "model.glb"),
+                model_path=SHAPE_MODEL,
+                subfolder=SHAPE_SUBFOLDER,
+                device=DEVICE,
+                steps=job["steps"],
+                guidance_scale=job["guidance_scale"],
+                seed=job["seed"],
+                octree_resolution=job["octree_resolution"],
+                num_chunks=job["num_chunks"],
+            )
+            _set_job(job_id, view_paths=view_paths, output_path=result["output_path"], result=result)
+        else:
+            _set_job(job_id, stage="image_generation", progress=5, message="多方向画像を生成しています")
+            view_paths: dict[str, str]
+            if job["provider"] == "codex_image_gpt2":
+                generated = generate_codex_multiview_images(
+                    job["prompt"],
+                    job_dir,
+                    model=CODEX_IMAGE_MODEL,
+                    cwd=ROOT,
                 )
+                view_paths = {name: str(path) for name, path in generated.items()}
+                for index, view_name in enumerate(VIEW_NAMES):
+                    _set_job(
+                        job_id,
+                        progress=10 + int((index + 1) * 50 / len(VIEW_NAMES)),
+                        view_paths=view_paths,
+                        message=f"{view_name}ビューを生成しました（GPT Image 2）",
+                    )
+            else:
+                view_prompts = _local_view_prompts(job["prompt"])
+                worker = _get_t2i_worker()
+                view_paths = {}
+                for index, view_name in enumerate(VIEW_NAMES):
+                    image = worker(
+                        view_prompts[view_name],
+                        seed=job["seed"] + index,
+                        num_inference_steps=job["t2i_steps"],
+                        width=job["image_size"],
+                        height=job["image_size"],
+                    )
+                    view_path = job_dir / f"{view_name}.png"
+                    image.save(view_path)
+                    view_paths[view_name] = str(view_path)
+                    _set_job(
+                        job_id,
+                        progress=10 + int((index + 1) * 50 / len(VIEW_NAMES)),
+                        view_paths=view_paths,
+                        message=f"{view_name}ビューを生成しました（ローカルHunyuanDiT）",
+                    )
 
             _set_job(job_id, stage="3d_generation", progress=65, message="多方向画像から3Dモデルを生成しています")
             result = generate_shape_from_views(
@@ -192,14 +244,15 @@ def health() -> dict[str, Any]:
         "codex_app_server": bool(os.environ.get("HY3D_CODEX_BIN") or shutil.which("codex")),
         "shape_model": SHAPE_MODEL,
         "multiview_model": MV_MODEL,
+        "codex_image_model": CODEX_IMAGE_MODEL,
         "t2i_model": T2I_MODEL,
     }
 
 
 @app.post("/api/jobs")
 async def create_job(
-    mode: str = Form("prompt"),
-    provider: str = Form("codex_app_server"),
+    mode: str = Form("text_multiview"),
+    provider: str = Form("codex_image_gpt2"),
     prompt: str = Form(""),
     image: UploadFile | None = File(None),
     steps: int = Form(5),
@@ -210,11 +263,15 @@ async def create_job(
     guidance_scale: float = Form(7.5),
     seed: int = Form(1234),
 ) -> dict[str, Any]:
-    if mode not in {"image", "prompt"}:
-        raise HTTPException(status_code=400, detail="mode must be image or prompt")
-    if provider not in {"codex_app_server", "local_hunyuan_dit"}:
+    if mode == "prompt":
+        mode = "text_multiview"
+    if mode not in {"image", "text_single", "text_multiview"}:
+        raise HTTPException(status_code=400, detail="mode must be image, text_single, or text_multiview")
+    if provider == "codex_app_server":
+        provider = "codex_image_gpt2"
+    if provider not in {"codex_image_gpt2", "local_hunyuan_dit"}:
         raise HTTPException(status_code=400, detail="unknown prompt provider")
-    if mode == "prompt" and not prompt.strip():
+    if mode != "image" and not prompt.strip():
         raise HTTPException(status_code=400, detail="prompt is required")
     if mode == "image" and image is None:
         raise HTTPException(status_code=400, detail="image is required")
@@ -244,8 +301,8 @@ async def create_job(
         "message": "キューに追加しました",
         "created_at": time.time(),
         "mode": mode,
-        "provider": provider if mode == "prompt" else None,
-        "prompt": prompt.strip() if mode == "prompt" else None,
+        "provider": provider if mode != "image" else None,
+        "prompt": prompt.strip() if mode != "image" else None,
         "steps": steps,
         "t2i_steps": t2i_steps,
         "image_size": image_size,

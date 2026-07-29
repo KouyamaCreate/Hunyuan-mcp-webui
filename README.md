@@ -10,8 +10,9 @@
 ## このプロジェクトの追加機能
 
 - MCP stdioサーバーから画像→GLB、多方向画像→GLBを外部プログラムから呼び出せます。
-- Web UIで画像選択→3Dプレビューを実行できます。
-- テキスト→Codex app-serverによる4方向プロンプト整理→HunyuanDiT画像生成→Hunyuan3D-2mvという経路を使えます。
+- Web UIで画像選択→Hunyuan3D-2.1、またはテキスト→GPT Image 2→3Dプレビューを実行できます。
+- テキスト入力では、GPT Image 2の1枚画像をHunyuan3D-2.1へ渡すモードと、正面画像を参照して4方向画像を生成しHunyuan3D-2mvへ渡すモードを選べます。
+- Codex app-serverが使えない場合は、ローカルHunyuanDiTを画像生成バックエンドとして選択できます。
 - Apple SiliconではShapeをMPS中心、Paintの互換処理をCPU中心に構成しています。
 
 ## Macで起動

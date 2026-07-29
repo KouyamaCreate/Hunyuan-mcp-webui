@@ -46,3 +46,16 @@
 - `web_ui` import、`GET /api/health`、トップページ配信を確認した。
 - Codex app-serverを実環境で起動し、実際の4方向プロンプトJSONの生成を確認した。
 - HunyuanDiTと2mvモデルは未キャッシュのため、画像生成から2mv Shapeまでの実推論は未確認。
+
+### 追加変更
+
+- Codex app-serverの `imageGeneration` itemから `savedPath` を受け取り、`gpt-image-2` の生成画像をWeb UIジョブへ取り込む経路を追加した。
+- テキスト→1枚画像→Hunyuan3D-2.1と、テキスト→正面参照の4方向画像→Hunyuan3D-2mvをWeb UIで選択できるようにした。ローカルHunyuanDiTフォールバックは維持した。
+- Web UIを白基調・薄いボーダー・角丸のshadcn風デザインへ変更した。
+
+### 検証結果
+
+- 偽app-serverによる `savedPath` のモックE2Eで、1枚生成と4方向生成のファイル受け渡しを確認した。
+- Python AST 96ファイル、インラインJavaScript、FastAPI health/index、3モードの表示マーカーを確認した。
+- 更新版Web UIを `http://127.0.0.1:8090` で起動し、`codex_image_model: gpt-image-2` と3モード表示を確認した。
+- 実アカウントでのgpt-image-2生成、およびHunyuanDiT／2mv重みを使ったWeb経路全体は未確認。

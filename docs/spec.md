@@ -61,7 +61,7 @@ Shapeの通常運用は既定値（50ステップ、解像度384）を使用す�
 ./run_mcp_server.sh
 ```
 
-MCPツールとして `health_check`、`model_info`、`generate_shape` を公開する。`generate_shape` は `image_path` または `image_base64` を受け取り、GLBの絶対パスを返す。モデルはプロセス内で遅延ロード・再利用する。
+MCPツールとして `health_check`、`model_info`、`generate_shape`、`generate_shape_multiview` を公開する。`generate_shape` は画像1枚、`generate_shape_multiview` は front / left / back / right の画像4枚を受け取り、GLBの絶対パスを返す。モデルはプロセス内で遅延ロード・再利用する。
 
 Claude Desktopなどのstdio対応クライアントでは、MCP設定に次を追加する:
 
@@ -87,13 +87,21 @@ MCPサーバはShape生成を担当する。テクスチャ生成は現時点で
 
 既定URLは `http://127.0.0.1:8090`。`HY3D_WEB_HOST`、`HY3D_WEB_PORT`、`HY3D_WEB_JOBS` で変更できる。
 
-Web UIには次の2経路がある。
+Web UIには次の3経路がある。
 
 - `画像 → 3D`: アップロードした画像を `tencent/Hunyuan3D-2.1` に渡す。
-- `テキスト → 4方向画像 → 3D`: Codex app-serverで1つの説明をfront / left / back / rightへ整理し、ローカルのHunyuanDiTで4画像を生成してから、公式の `tencent/Hunyuan3D-2mv` に直結する。UIには生成途中の4画像と完了後のGLBを表示する。
+- `テキスト → 1枚画像 → 3D`: Codex app-serverの `gpt-image-2` で1枚の画像を生成し、`tencent/Hunyuan3D-2.1` に渡す。
+- `テキスト → 4方向画像 → 3D`: Codex app-serverの `gpt-image-2` で正面画像を生成し、それを参照画像として左・背面・右を生成してから、公式の `tencent/Hunyuan3D-2mv` に直結する。UIには生成途中の画像4枚と完了後のGLBを表示する。
 
-テキスト経路のプロバイダはUIで `Codex app-server + HunyuanDiT` と `ローカルHunyuanDiTのみ` を切り替えられる。Codex app-serverはstdio JSON-RPCで起動し、画像ファイルの生成自体はローカルHunyuanDiTが担当する。Codex CLIの場所がPATHにない場合は `HY3D_CODEX_BIN` を指定する。
+テキスト経路のプロバイダはUIで `Codex app-server + GPT Image 2` と `ローカルHunyuanDiTのみ` を切り替えられる。Codex経路はstdio JSON-RPCでapp-serverを起動し、`imageGeneration` itemの `savedPath` をジョブディレクトリへコピーする。Codex CLIの場所がPATHにない場合は `HY3D_CODEX_BIN` を指定する。Codexのログイン状態と `gpt-image-2` の利用権限は別途必要で、プロジェクトからOpenAI APIキーを直接扱わない。
 
-初回のテキスト経路では、HunyuanDiT（約2B）と2mv Shapeモデルの重みがHugging Faceから取得される。M4 Proでの動作確認はまず `3D steps=5`、`octree resolution=128`、`num chunks=512` を使う。
+初回のテキスト経路では、選択したバックエンドの画像生成モデルと、対応するShapeモデルの重みが取得される。Codex経路では画像生成の実行はCodex app-server側で行われる。M4 Proでの動作確認はまず `3D steps=5`、`octree resolution=128`、`num chunks=512` を使う。
+
+主な環境変数は次の通り。
+
+- `HY3D_CODEX_BIN`: `codex` 実行ファイルのパス。
+- `HY3D_CODEX_IMAGE_MODEL`: Codex app-serverで使う画像モデル。既定値は `gpt-image-2`。
+- `HY3D_SHAPE_MODEL` / `HY3D_SHAPE_SUBFOLDER`: 1枚画像経路のShapeモデル。既定値は `tencent/Hunyuan3D-2.1` / `hunyuan3d-dit-v2-1`。
+- `HY3D_MV_MODEL` / `HY3D_MV_SUBFOLDER`: 多方向経路のShapeモデル。既定値は `tencent/Hunyuan3D-2mv` / `hunyuan3d-dit-v2-mv`。
 
 Web APIの主なエンドポイントは `GET /api/health`、`POST /api/jobs`、`GET /api/jobs/{job_id}`、`GET /api/jobs/{job_id}/views/{view}`、`GET /api/jobs/{job_id}/file`。ジョブは1件ずつ実行し、生成データは `web_jobs/` に保存する。

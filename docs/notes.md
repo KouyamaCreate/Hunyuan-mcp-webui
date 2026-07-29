@@ -12,5 +12,8 @@
 - MCP SDKは`mcp==1.28.1`、`pydantic==2.11.10`、`starlette==0.46.2`、`sse-starlette==2.2.1`に固定した。既存Gradio/FastAPIの互換範囲を維持するため。
 - 公式モデルの利用規約は本リポジトリの `LICENSE` と `Notice.txt` を確認すること。商用利用可否はこの環境構築の範囲では判断しない。
 - 2.1の既定Shapeモデルは単一画像用のため、Web UIのテキスト→多方向→3D経路では公式の `tencent/Hunyuan3D-2mv` と `hunyuan3d-dit-v2-mv` を指定する。2mvモデルの重みは未取得の環境では初回実行時にダウンロードされる。
-- Codex app-serverは画像生成バックエンドではないため、Web UIではプロンプトを4方向へ整理する用途に限定し、画像のラスター生成はローカルHunyuanDiTに分離した。
-- Web UIのCodex app-server接続は、実環境で `initialize`、`thread/start`、`turn/start`、`turn/completed` とJSON出力を確認済み。HunyuanDiTと2mvの実推論は重み未取得のため未確認。
+- Codex app-serverの現行JSON-RPCスキーマには `imageGeneration` itemとローカルの `savedPath` があるため、`gpt-image-2` を画像生成バックエンドとしてWeb UIから利用する実装に更新した。画像1枚は2.1、多方向4枚は2mvへ渡す。
+- 多方向のCodex経路は、最初に正面画像を生成し、その画像を参照として左・背面・右を生成する。4枚で同一オブジェクトを保ちやすくするための実装上の判断であり、各視点が完全に一致することは保証しない。
+- Codex app-server経路はCodexのログイン状態とモデル利用権限に依存する。実アカウントでの有料画像生成は、テスト費用とアカウント権限の確認が必要なため未実行。JSON-RPCのモック検証では `savedPath` の受け渡しを確認する。
+- ローカルHunyuanDiT経路はオフライン時のフォールバックとして残した。HunyuanDiTと2mvの実推論は重み未取得の環境では未確認。
+- Web UIのCodex app-server接続は、従来の `initialize`、`thread/start`、`turn/start`、`turn/completed` に加えて、画像生成itemの `savedPath` を確認する実装にした。
