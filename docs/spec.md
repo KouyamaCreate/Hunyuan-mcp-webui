@@ -93,7 +93,22 @@ Web UIには次の3経路がある。
 - `テキスト → 1枚画像 → 3D`: Codex app-serverの `gpt-image-2` で1枚の画像を生成し、`tencent/Hunyuan3D-2.1` に渡す。
 - `テキスト → 4方向画像 → 3D`: Codex app-serverの `gpt-image-2` で正面画像を生成し、それを参照画像として左・背面・右を生成してから、公式の `tencent/Hunyuan3D-2mv` に直結する。UIには生成途中の画像4枚と完了後のGLBを表示する。
 
-テキスト経路のプロバイダはUIで `Codex app-server + GPT Image 2` と `ローカルHunyuanDiTのみ` を切り替えられる。Codex経路はstdio JSON-RPCでapp-serverを起動し、`imageGeneration` itemの `savedPath` をジョブディレクトリへコピーする。Codex CLIの場所がPATHにない場合は `HY3D_CODEX_BIN` を指定する。Codexのログイン状態と `gpt-image-2` の利用権限は別途必要で、プロジェクトからOpenAI APIキーを直接扱わない。
+テキスト経路のプロバイダはUIで `Codex app-server + GPT Image 2` と `ローカルHunyuanDiTのみ` を切り替えられる。Codex経路はstdio JSON-RPCでapp-serverを起動し、`imageGeneration` itemの `savedPath` をジョブディレクトリへコピーする。Codex CLIの場所がPATHにない場合は `HY3D_CODEX_BIN` を指定する。Codexのログイン状態と `gpt-image-2` の利用権限は別途必要で、プロジェクトからOpenAI APIキーを直接扱わない。現在のCodexをChatGPTアカウント認証で使う場合、app-serverから `gpt-image-2` を指定できないため、APIキー認証へ切り替えるか、UIのローカルHunyuanDiTを選択する。
+
+Codex認証状態は次で確認できる。
+
+```bash
+codex login status
+```
+
+APIキー認証へ切り替える場合は、キーをリポジトリへ保存せず、環境変数からCodexへ渡す。
+
+```bash
+printenv OPENAI_API_KEY | codex login --with-api-key
+codex login status
+```
+
+切り替え後はWeb UIを再起動する。APIキー側でも `gpt-image-2` の利用権限と課金設定が必要になる。
 
 初回のテキスト経路では、選択したバックエンドの画像生成モデルと、対応するShapeモデルの重みが取得される。Codex経路では画像生成の実行はCodex app-server側で行われる。M4 Proでの動作確認はまず `3D steps=5`、`octree resolution=128`、`num chunks=512` を使う。
 

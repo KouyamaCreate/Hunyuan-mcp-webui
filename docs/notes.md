@@ -17,3 +17,4 @@
 - Codex app-server経路はCodexのログイン状態とモデル利用権限に依存する。実アカウントでの有料画像生成は、テスト費用とアカウント権限の確認が必要なため未実行。JSON-RPCのモック検証では `savedPath` の受け渡しを確認する。
 - ローカルHunyuanDiT経路はオフライン時のフォールバックとして残した。HunyuanDiTと2mvの実推論は重み未取得の環境では未確認。
 - Web UIのCodex app-server接続は、従来の `initialize`、`thread/start`、`turn/start`、`turn/completed` に加えて、画像生成itemの `savedPath` を確認する実装にした。
+- 実Web UIで `gpt-image-2` を指定したところ、Codex CLIの認証がChatGPTアカウントの場合は `model is not supported when using Codex with a ChatGPT account` で失敗した。ChatGPT認証のままでは解消できないため、APIキー認証またはローカルHunyuanDiTを利用する。

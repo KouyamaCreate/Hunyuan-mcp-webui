@@ -110,11 +110,11 @@
             <div class="field">
               <label for="provider">画像生成バックエンド</label>
               <select id="provider">
-                <option value="codex_image_gpt2">Codex app-server + GPT Image 2（推奨）</option>
+                <option value="codex_image_gpt2">Codex app-server + GPT Image 2（APIキー認証）</option>
                 <option value="local_hunyuan_dit">ローカルHunyuanDiTのみ</option>
               </select>
             </div>
-            <p class="hint">多方向モードはfrontを基準に4方向を生成して2mvへ、1枚モードは1枚の生成画像を2.1 Shapeモデルへ渡します。</p>
+            <p class="hint">多方向モードはfrontを基準に4方向を生成して2mvへ、1枚モードは1枚の生成画像を2.1 Shapeモデルへ渡します。ChatGPT認証のCodexではGPT Image 2を利用できないため、APIキー認証またはローカルHunyuanDiTを使ってください。</p>
           </div>
 
           <div id="image-fields" class="hidden">

@@ -82,6 +82,16 @@ def _local_view_prompts(prompt: str) -> dict[str, str]:
     }
 
 
+def _codex_failure_message(exc: CodexAppServerError) -> str:
+    detail = str(exc)
+    if "gpt-image-2" in detail and "ChatGPT account" in detail:
+        return (
+            "現在のCodexはChatGPTアカウント認証のためgpt-image-2を利用できません。"
+            "APIキー認証へ切り替えるか、画像生成バックエンドでローカルHunyuanDiTを選択してください。"
+        )
+    return "Codex app-serverの画像生成に失敗しました"
+
+
 def _get_t2i_worker() -> Any:
     global _t2i_worker
     with _t2i_lock:
@@ -222,7 +232,7 @@ def _run_job(job_id: str) -> None:
             status="failed",
             stage="error",
             progress=0,
-            message="Codex app-serverに接続できませんでした",
+            message=_codex_failure_message(exc),
             error=str(exc),
         )
     except Exception as exc:  # Surface the original exception to the local UI.

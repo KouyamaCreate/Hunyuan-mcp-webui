@@ -59,3 +59,14 @@
 - Python AST 96ファイル、インラインJavaScript、FastAPI health/index、3モードの表示マーカーを確認した。
 - 更新版Web UIを `http://127.0.0.1:8090` で起動し、`codex_image_model: gpt-image-2` と3モード表示を確認した。
 - 実アカウントでのgpt-image-2生成、およびHunyuanDiT／2mv重みを使ったWeb経路全体は未確認。
+
+## 2026-07-29（Codex認証エラー対応）
+
+### 変更
+
+- ChatGPTアカウント認証時の `gpt-image-2` 非対応エラーを検知し、Web UIに原因とAPIキー認証／ローカルHunyuanDiTの選択肢を表示するようにした。
+- `codex login status` とAPIキー認証への切り替え手順を仕様docsへ追加した。
+
+### 残り
+
+- APIキー認証へ切り替えた環境での実際の `gpt-image-2` 生成は未確認。
