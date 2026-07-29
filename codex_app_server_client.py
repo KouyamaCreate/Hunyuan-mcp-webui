@@ -1,9 +1,9 @@
 """JSON-RPC client for the local Codex app-server.
 
 The client supports both structured prompt expansion and the app-server's
-image-generation items. When the requested model is ``gpt-image-2``, the
-app-server returns a generated-image item with a local ``savedPath`` that can
-be handed directly to the Hunyuan Shape pipeline.
+native image-generation items. The native Image Gen item returns the image as
+base64 in ``result``; some app-server versions may instead provide a local
+``savedPath``.
 """
 
 from __future__ import annotations
@@ -92,22 +92,24 @@ def _materialize_generated_image(
             shutil.copy2(source, output_path)
             return output_path
 
-    if result and result.startswith("data:image/") and "," in result:
-        payload = result.split(",", 1)[1]
+    if result:
+        payload = result.split(",", 1)[1] if result.startswith("data:image/") and "," in result else result
         try:
-            output_path.write_bytes(base64.b64decode(payload, validate=True))
+            decoded = base64.b64decode(payload, validate=True)
         except (ValueError, binascii.Error) as exc:
             raise CodexImageGenerationError("Codex returned invalid image data") from exc
-        return output_path
+        if decoded.startswith((b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"RIFF")):
+            output_path.write_bytes(decoded)
+            return output_path
 
-    if result:
+    if result and not result.startswith("data:image/"):
         result_path = Path(result).expanduser()
         if result_path.is_file():
             shutil.copy2(result_path, output_path)
             return output_path
 
     raise CodexImageGenerationError(
-        "Codex app-server completed image generation without a readable savedPath"
+        "Codex app-server completed image generation without a readable image result or savedPath"
     )
 
 
@@ -115,16 +117,16 @@ def generate_codex_image(
     prompt: str,
     output_path: str | Path,
     *,
-    model: str = "gpt-image-2",
+    model: str | None = None,
     reference_image: str | Path | None = None,
     cwd: Path | None = None,
     timeout: float = 300.0,
 ) -> Path:
-    """Generate one image with Codex app-server and copy it to ``output_path``.
+    """Generate one image with Codex app-server's native Image Gen capability.
 
     ``reference_image`` is used for the three non-front multiview renders so
-    GPT Image 2 can preserve the same object identity while changing only the
-    camera direction.
+    The app-server selects its available native image generator. The reference
+    image is used for the three non-front multiview renders.
     """
 
     prompt = prompt.strip()
@@ -165,7 +167,14 @@ def generate_codex_image(
         process.stdin.flush()
         return next_id
 
-    input_items: list[dict[str, str]] = [{"type": "text", "text": prompt}]
+    image_request = (
+        "Use the native Codex Image Gen capability. Generate exactly one image; "
+        "do not merely describe it. Return the generated image.\n"
+        f"Image brief: {prompt}"
+    )
+    if reference is not None:
+        image_request += "\nUse the attached reference image as the same object and change only the requested camera view."
+    input_items: list[dict[str, str]] = [{"type": "text", "text": image_request}]
     if reference is not None:
         input_items.append({"type": "localImage", "path": str(reference)})
 
@@ -199,31 +208,29 @@ def generate_codex_image(
                 if response_id == initialize_id:
                     if "error" in message:
                         raise _json_error("initialize failed", message)
-                    thread_request_id = send(
-                        "thread/start",
-                        {
-                            "cwd": workdir,
-                            "approvalPolicy": "never",
-                            "sandbox": "read-only",
-                            "ephemeral": True,
-                            "model": model,
-                        },
-                    )
+                    thread_params: dict[str, Any] = {
+                        "cwd": workdir,
+                        "approvalPolicy": "never",
+                        "sandbox": "read-only",
+                        "ephemeral": True,
+                    }
+                    if model:
+                        thread_params["model"] = model
+                    thread_request_id = send("thread/start", thread_params)
                 elif thread_request_id is not None and response_id == thread_request_id:
                     if "error" in message:
                         raise _json_error("thread/start failed", message)
                     thread_id = message.get("result", {}).get("thread", {}).get("id")
                     if not thread_id:
                         raise CodexImageGenerationError("thread/start returned no thread id")
-                    turn_request_id = send(
-                        "turn/start",
-                        {
-                            "threadId": thread_id,
-                            "input": input_items,
-                            "model": model,
-                            "effort": "low",
-                        },
-                    )
+                    turn_params: dict[str, Any] = {
+                        "threadId": thread_id,
+                        "input": input_items,
+                        "effort": "low",
+                    }
+                    if model:
+                        turn_params["model"] = model
+                    turn_request_id = send("turn/start", turn_params)
                 elif turn_request_id is not None and response_id == turn_request_id:
                     if "error" in message:
                         raise _json_error("turn/start failed", message)
@@ -233,6 +240,8 @@ def generate_codex_image(
                     if item.get("type") in {"imageGeneration", "image_generation_call"}:
                         saved_path = item.get("savedPath") or item.get("saved_path")
                         result_text = item.get("result")
+                        if saved_path or result_text:
+                            return _materialize_generated_image(saved_path, result_text, target)
                 elif message.get("method") == "turn/completed":
                     turn = message.get("params", {}).get("turn", {})
                     if turn.get("status") != "completed":
@@ -259,11 +268,11 @@ def generate_codex_multiview_images(
     prompt: str,
     output_dir: str | Path,
     *,
-    model: str = "gpt-image-2",
+    model: str | None = None,
     cwd: Path | None = None,
     timeout: float = 300.0,
 ) -> dict[str, Path]:
-    """Generate consistent front/left/back/right images with GPT Image 2."""
+    """Generate consistent front/left/back/right images with native Image Gen."""
 
     base = prompt.strip()
     if not base:

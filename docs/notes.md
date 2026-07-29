@@ -12,9 +12,10 @@
 - MCP SDKは`mcp==1.28.1`、`pydantic==2.11.10`、`starlette==0.46.2`、`sse-starlette==2.2.1`に固定した。既存Gradio/FastAPIの互換範囲を維持するため。
 - 公式モデルの利用規約は本リポジトリの `LICENSE` と `Notice.txt` を確認すること。商用利用可否はこの環境構築の範囲では判断しない。
 - 2.1の既定Shapeモデルは単一画像用のため、Web UIのテキスト→多方向→3D経路では公式の `tencent/Hunyuan3D-2mv` と `hunyuan3d-dit-v2-mv` を指定する。2mvモデルの重みは未取得の環境では初回実行時にダウンロードされる。
-- Codex app-serverの現行JSON-RPCスキーマには `imageGeneration` itemとローカルの `savedPath` があるため、`gpt-image-2` を画像生成バックエンドとしてWeb UIから利用する実装に更新した。画像1枚は2.1、多方向4枚は2mvへ渡す。
+- Codex app-serverの現行JSON-RPCスキーマには `imageGeneration` itemがあり、native Image Genのbase64 `result`またはローカルの `savedPath` をWeb UIで受け取る。画像1枚は2.1、多方向4枚は2mvへ渡す。
 - 多方向のCodex経路は、最初に正面画像を生成し、その画像を参照として左・背面・右を生成する。4枚で同一オブジェクトを保ちやすくするための実装上の判断であり、各視点が完全に一致することは保証しない。
-- Codex app-server経路はCodexのログイン状態とモデル利用権限に依存する。実アカウントでの有料画像生成は、テスト費用とアカウント権限の確認が必要なため未実行。JSON-RPCのモック検証では `savedPath` の受け渡しを確認する。
+- Codex app-server経路はCodexのログイン状態に依存する。ChatGPT認証のnative Image Genは実プロトコルで`imageGeneration` itemを返し、画像本体はbase64の`result`に入ることを確認した。`gpt-image-2`の明示指定はChatGPT認証では利用できないため、既定ではモデル指定をしない。
 - ローカルHunyuanDiT経路はオフライン時のフォールバックとして残した。HunyuanDiTと2mvの実推論は重み未取得の環境では未確認。
-- Web UIのCodex app-server接続は、従来の `initialize`、`thread/start`、`turn/start`、`turn/completed` に加えて、画像生成itemの `savedPath` を確認する実装にした。
-- 実Web UIで `gpt-image-2` を指定したところ、Codex CLIの認証がChatGPTアカウントの場合は `model is not supported when using Codex with a ChatGPT account` で失敗した。ChatGPT認証のままでは解消できないため、APIキー認証またはローカルHunyuanDiTを利用する。
+- Web UIのCodex app-server接続は、従来の `initialize`、`thread/start`、`turn/start`、`turn/completed` に加えて、画像生成itemのbase64 `result` と `savedPath` を処理する実装にした。
+- 実Web UIで `gpt-image-2` を指定したところ、Codex CLIの認証がChatGPTアカウントの場合は `model is not supported when using Codex with a ChatGPT account` で失敗した。モデル指定を外したnative Image Genへ切り替えて解消した。
+- native Image Genは画像item完了後もturn完了通知が遅れる場合があるため、Web UIは画像itemのbase64結果を受け取った時点で保存して次工程へ進む。

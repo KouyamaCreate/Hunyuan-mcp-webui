@@ -31,7 +31,7 @@ SHAPE_MODEL = os.environ.get("HY3D_SHAPE_MODEL", "tencent/Hunyuan3D-2.1")
 SHAPE_SUBFOLDER = os.environ.get("HY3D_SHAPE_SUBFOLDER", "hunyuan3d-dit-v2-1")
 MV_MODEL = os.environ.get("HY3D_MV_MODEL", "tencent/Hunyuan3D-2mv")
 MV_SUBFOLDER = os.environ.get("HY3D_MV_SUBFOLDER", "hunyuan3d-dit-v2-mv")
-CODEX_IMAGE_MODEL = os.environ.get("HY3D_CODEX_IMAGE_MODEL", "gpt-image-2")
+CODEX_IMAGE_MODEL = os.environ.get("HY3D_CODEX_IMAGE_MODEL") or None
 T2I_MODEL = os.environ.get(
     "HY3D_T2I_MODEL", "Tencent-Hunyuan/HunyuanDiT-v1.1-Diffusers-Distilled"
 )
@@ -86,8 +86,8 @@ def _codex_failure_message(exc: CodexAppServerError) -> str:
     detail = str(exc)
     if "gpt-image-2" in detail and "ChatGPT account" in detail:
         return (
-            "現在のCodexはChatGPTアカウント認証のためgpt-image-2を利用できません。"
-            "APIキー認証へ切り替えるか、画像生成バックエンドでローカルHunyuanDiTを選択してください。"
+            "明示指定したgpt-image-2はChatGPTアカウント認証のCodexでは利用できません。"
+            "HY3D_CODEX_IMAGE_MODELを未設定にしてCodex native Image Genを使うか、ローカルHunyuanDiTを選択してください。"
         )
     return "Codex app-serverの画像生成に失敗しました"
 
@@ -138,7 +138,7 @@ def _run_job(job_id: str) -> None:
         elif job["mode"] == "text_single":
             _set_job(job_id, stage="image_generation", progress=10, message="GPT Image 2で画像を生成しています")
             image_path = job_dir / "generated.png"
-            if job["provider"] == "codex_image_gpt2":
+            if job["provider"] == "codex_image_gen":
                 generate_codex_image(
                     job["prompt"],
                     image_path,
@@ -173,7 +173,7 @@ def _run_job(job_id: str) -> None:
         else:
             _set_job(job_id, stage="image_generation", progress=5, message="多方向画像を生成しています")
             view_paths: dict[str, str]
-            if job["provider"] == "codex_image_gpt2":
+            if job["provider"] == "codex_image_gen":
                 generated = generate_codex_multiview_images(
                     job["prompt"],
                     job_dir,
@@ -254,7 +254,7 @@ def health() -> dict[str, Any]:
         "codex_app_server": bool(os.environ.get("HY3D_CODEX_BIN") or shutil.which("codex")),
         "shape_model": SHAPE_MODEL,
         "multiview_model": MV_MODEL,
-        "codex_image_model": CODEX_IMAGE_MODEL,
+        "codex_image_model": CODEX_IMAGE_MODEL or "codex-native-image-gen",
         "t2i_model": T2I_MODEL,
     }
 
@@ -277,9 +277,9 @@ async def create_job(
         mode = "text_multiview"
     if mode not in {"image", "text_single", "text_multiview"}:
         raise HTTPException(status_code=400, detail="mode must be image, text_single, or text_multiview")
-    if provider == "codex_app_server":
-        provider = "codex_image_gpt2"
-    if provider not in {"codex_image_gpt2", "local_hunyuan_dit"}:
+    if provider in {"codex_app_server", "codex_image_gpt2"}:
+        provider = "codex_image_gen"
+    if provider not in {"codex_image_gen", "local_hunyuan_dit"}:
         raise HTTPException(status_code=400, detail="unknown prompt provider")
     if mode != "image" and not prompt.strip():
         raise HTTPException(status_code=400, detail="prompt is required")

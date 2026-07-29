@@ -60,13 +60,15 @@
 - 更新版Web UIを `http://127.0.0.1:8090` で起動し、`codex_image_model: gpt-image-2` と3モード表示を確認した。
 - 実アカウントでのgpt-image-2生成、およびHunyuanDiT／2mv重みを使ったWeb経路全体は未確認。
 
-## 2026-07-29（Codex認証エラー対応）
+## 2026-07-29（Codex native Image Gen対応）
 
 ### 変更
 
-- ChatGPTアカウント認証時の `gpt-image-2` 非対応エラーを検知し、Web UIに原因とAPIキー認証／ローカルHunyuanDiTの選択肢を表示するようにした。
-- `codex login status` とAPIキー認証への切り替え手順を仕様docsへ追加した。
+- ChatGPTアカウント認証時に `gpt-image-2` を明示指定していたため失敗していた経路を、モデル指定なしのCodex native Image Genへ変更した。
+- native Image Genのbase64 `result` をPNGとして保存し、1枚／多方向のHunyuan経路へ渡せるようにした。
+- UIと仕様docsからAPIキー前提の案内を外し、ChatGPT認証のCodex app-serverを使う構成に修正した。
 
 ### 残り
 
-- APIキー認証へ切り替えた環境での実際の `gpt-image-2` 生成は未確認。
+- native Image Gen単体の実プロトコルと画像生成itemは確認済み。Web UIからShape生成までの実推論は、重いモデル処理を伴うため未確認。
+- 画像生成itemが完了した時点でbase64画像を保存してturn完了を待たないようにし、native Image Genの実クライアント保存を確認した。

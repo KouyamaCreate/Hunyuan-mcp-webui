@@ -90,10 +90,10 @@ MCPサーバはShape生成を担当する。テクスチャ生成は現時点で
 Web UIには次の3経路がある。
 
 - `画像 → 3D`: アップロードした画像を `tencent/Hunyuan3D-2.1` に渡す。
-- `テキスト → 1枚画像 → 3D`: Codex app-serverの `gpt-image-2` で1枚の画像を生成し、`tencent/Hunyuan3D-2.1` に渡す。
-- `テキスト → 4方向画像 → 3D`: Codex app-serverの `gpt-image-2` で正面画像を生成し、それを参照画像として左・背面・右を生成してから、公式の `tencent/Hunyuan3D-2mv` に直結する。UIには生成途中の画像4枚と完了後のGLBを表示する。
+- `テキスト → 1枚画像 → 3D`: Codex app-serverのnative Image Genで1枚の画像を生成し、`tencent/Hunyuan3D-2.1` に渡す。
+- `テキスト → 4方向画像 → 3D`: Codex app-serverのnative Image Genで正面画像を生成し、それを参照画像として左・背面・右を生成してから、公式の `tencent/Hunyuan3D-2mv` に直結する。UIには生成途中の画像4枚と完了後のGLBを表示する。
 
-テキスト経路のプロバイダはUIで `Codex app-server + GPT Image 2` と `ローカルHunyuanDiTのみ` を切り替えられる。Codex経路はstdio JSON-RPCでapp-serverを起動し、`imageGeneration` itemの `savedPath` をジョブディレクトリへコピーする。Codex CLIの場所がPATHにない場合は `HY3D_CODEX_BIN` を指定する。Codexのログイン状態と `gpt-image-2` の利用権限は別途必要で、プロジェクトからOpenAI APIキーを直接扱わない。現在のCodexをChatGPTアカウント認証で使う場合、app-serverから `gpt-image-2` を指定できないため、APIキー認証へ切り替えるか、UIのローカルHunyuanDiTを選択する。
+テキスト経路のプロバイダはUIで `Codex app-server native Image Gen` と `ローカルHunyuanDiTのみ` を切り替えられる。Codex経路はstdio JSON-RPCでapp-serverを起動し、`imageGeneration` itemのbase64 `result` または `savedPath` をジョブディレクトリへ保存する。Codex CLIの場所がPATHにない場合は `HY3D_CODEX_BIN` を指定する。CodexのChatGPTログイン状態をそのまま利用でき、OpenAI APIキーは不要である。`HY3D_CODEX_IMAGE_MODEL` を設定した場合だけ明示的なモデル指定を行うため、通常は未設定のまま使う。
 
 Codex認証状態は次で確認できる。
 
@@ -101,21 +101,14 @@ Codex認証状態は次で確認できる。
 codex login status
 ```
 
-APIキー認証へ切り替える場合は、キーをリポジトリへ保存せず、環境変数からCodexへ渡す。
-
-```bash
-printenv OPENAI_API_KEY | codex login --with-api-key
-codex login status
-```
-
-切り替え後はWeb UIを再起動する。APIキー側でも `gpt-image-2` の利用権限と課金設定が必要になる。
+`Logged in using ChatGPT` でもnative Image Genは利用できる。`gpt-image-2` を `HY3D_CODEX_IMAGE_MODEL` に明示指定すると、ChatGPT認証では利用できないためエラーになる。
 
 初回のテキスト経路では、選択したバックエンドの画像生成モデルと、対応するShapeモデルの重みが取得される。Codex経路では画像生成の実行はCodex app-server側で行われる。M4 Proでの動作確認はまず `3D steps=5`、`octree resolution=128`、`num chunks=512` を使う。
 
 主な環境変数は次の通り。
 
 - `HY3D_CODEX_BIN`: `codex` 実行ファイルのパス。
-- `HY3D_CODEX_IMAGE_MODEL`: Codex app-serverで使う画像モデル。既定値は `gpt-image-2`。
+- `HY3D_CODEX_IMAGE_MODEL`: Codex app-serverへ画像モデルを明示指定する上級者向け設定。既定値は未設定で、native Image Genを使う。
 - `HY3D_SHAPE_MODEL` / `HY3D_SHAPE_SUBFOLDER`: 1枚画像経路のShapeモデル。既定値は `tencent/Hunyuan3D-2.1` / `hunyuan3d-dit-v2-1`。
 - `HY3D_MV_MODEL` / `HY3D_MV_SUBFOLDER`: 多方向経路のShapeモデル。既定値は `tencent/Hunyuan3D-2mv` / `hunyuan3d-dit-v2-mv`。
 
