@@ -11,8 +11,10 @@
 # optimizer states), machine-learning model code, inference-enabling code, training-enabling code,
 # fine-tuning enabling code and other elements of the foregoing made publicly available
 # by Tencent in accordance with TENCENT HUNYUAN COMMUNITY LICENSE AGREEMENT.
+# NOTICE: Modified for Hunyuan-mcp-webui Apple Silicon compatibility. See LICENSE and Notice.txt.
 
 import numpy as np
+import torch
 from PIL import Image
 
 
@@ -30,7 +32,7 @@ class imageSuperNet:
             tile=0,
             tile_pad=10,
             pre_pad=0,
-            half=True,
+            half=self.config.device not in ("cpu", "mps"),
             gpu_id=None,
         )
         self.upsampler = upsampler

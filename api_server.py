@@ -11,6 +11,7 @@
 # optimizer states), machine-learning model code, inference-enabling code, training-enabling code,
 # fine-tuning enabling code and other elements of the foregoing made publicly available
 # by Tencent in accordance with TENCENT HUNYUAN COMMUNITY LICENSE AGREEMENT.
+# NOTICE: Modified for Hunyuan-mcp-webui Apple Silicon compatibility. See LICENSE and Notice.txt.
 
 """
 A model worker executes the model.
@@ -198,7 +199,10 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, default=8081)
     parser.add_argument("--model_path", type=str, default='tencent/Hunyuan3D-2.1')
     parser.add_argument("--subfolder", type=str, default='hunyuan3d-dit-v2-1')
-    parser.add_argument("--device", type=str, default="cuda")
+    default_device = "mps" if torch.backends.mps.is_available() and torch.backends.mps.is_built() else (
+        "cuda" if torch.cuda.is_available() else "cpu"
+    )
+    parser.add_argument("--device", type=str, default=default_device)
     parser.add_argument('--mc_algo', type=str, default='mc')
     parser.add_argument("--limit-model-concurrency", type=int, default=5)
     parser.add_argument('--enable_flashvdm', action='store_true')

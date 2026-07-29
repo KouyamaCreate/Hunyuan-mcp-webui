@@ -11,14 +11,22 @@
 # optimizer states), machine-learning model code, inference-enabling code, training-enabling code,
 # fine-tuning enabling code and other elements of the foregoing made publicly available
 # by Tencent in accordance with TENCENT HUNYUAN COMMUNITY LICENSE AGREEMENT.
+# NOTICE: Modified for Hunyuan-mcp-webui Apple Silicon compatibility. See LICENSE and Notice.txt.
 
 import os
 import cv2
-import bpy
 import math
 import numpy as np
+import trimesh
 from io import StringIO
 from typing import Optional, Tuple, Dict, Any
+
+try:
+    import bpy
+except ImportError:
+    # Blender's Python module is not available on every Apple Silicon setup.
+    # The conversion entry point below has a pure-Python fallback.
+    bpy = None
 
 
 def _safe_extract_attribute(obj: Any, attr_path: str, default: Any = None) -> Any:
@@ -266,6 +274,8 @@ def convert_obj_to_glb(
 ) -> bool:
     """Convert OBJ file to GLB format using Blender."""
     try:
+        if bpy is None:
+            raise RuntimeError("Blender Python module is unavailable")
         _setup_blender_scene()
         _clear_scene_objects()
 
@@ -281,4 +291,22 @@ def convert_obj_to_glb(
         bpy.ops.export_scene.gltf(filepath=glb_path, use_active_scene=True)
         return True
     except Exception:
-        return False
+        try:
+            # Keep the Mac path Blender-free. TextureGenPipeline writes the
+            # maps next to the OBJ, so pygltflib can preserve the PBR inputs.
+            from hy3dpaint.convert_utils import create_glb_with_pbr_materials
+
+            base_path = os.path.splitext(obj_path)[0]
+            textures = {
+                "albedo": f"{base_path}.jpg",
+                "metallic": f"{base_path}_metallic.jpg",
+                "roughness": f"{base_path}_roughness.jpg",
+            }
+            textures = {key: path for key, path in textures.items() if os.path.exists(path)}
+            if "albedo" in textures:
+                create_glb_with_pbr_materials(obj_path, textures, glb_path)
+            else:
+                trimesh.load(obj_path).export(glb_path)
+            return True
+        except Exception:
+            return False

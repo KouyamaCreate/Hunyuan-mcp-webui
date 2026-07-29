@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Test script to demonstrate the API documentation features of the Hunyuan3D API server.
+Test script to demonstrate the API documentation features of the Hunyuan-mcp-webui API server.
 
 This script shows how to use the API endpoints with proper parameter documentation.
 """
@@ -192,7 +192,7 @@ def show_api_documentation_info():
     """Show information about the API documentation"""
     
     print("=" * 60)
-    print("HUNYUAN3D API DOCUMENTATION")
+    print("HUNYUAN-MCP-WEBUI API DOCUMENTATION")
     print("=" * 60)
     print()
     print("The API server now includes comprehensive documentation:")
@@ -248,4 +248,4 @@ if __name__ == "__main__":
     print(f"2. Open your browser to: {API_BASE_URL}/docs")
     print("3. Explore the documented endpoints and parameters")
     print("4. Generated GLB files will be saved in the current directory")
-    print("=" * 60) 
+    print("=" * 60)

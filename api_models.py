@@ -1,5 +1,5 @@
 """
-Pydantic models for Hunyuan3D API server.
+Pydantic models for Hunyuan-mcp-webui API server.
 """
 from typing import Optional, Literal
 from pydantic import BaseModel, Field
@@ -79,4 +79,4 @@ class StatusResponse(BaseModel):
 class HealthResponse(BaseModel):
     """Response model for health check"""
     status: str = Field(..., description="Health status")
-    worker_id: str = Field(..., description="Worker identifier") 
+    worker_id: str = Field(..., description="Worker identifier")

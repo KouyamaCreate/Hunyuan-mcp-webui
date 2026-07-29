@@ -1,5 +1,6 @@
+# NOTICE: Modified for Hunyuan-mcp-webui Apple Silicon compatibility. See LICENSE and Notice.txt.
 """
-Model worker for Hunyuan3D API server.
+Model worker for Hunyuan-mcp-webui API server.
 """
 import os
 import time
@@ -96,7 +97,11 @@ class ModelWorker:
         self.rembg = BackgroundRemover()
         
         # Initialize shape generation pipeline (matching demo.py)
-        self.pipeline = Hunyuan3DDiTFlowMatchingPipeline.from_pretrained(model_path)
+        self.pipeline = Hunyuan3DDiTFlowMatchingPipeline.from_pretrained(
+            model_path,
+            subfolder=subfolder,
+            device=self.device,
+        )
         if self.enable_flashvdm:
             mc_algo = 'mc' if self.device in ['cpu', 'mps'] else self.mc_algo
             self.pipeline.enable_flashvdm(mc_algo=mc_algo)
@@ -106,7 +111,7 @@ class ModelWorker:
         # Initialize texture generation pipeline (matching demo.py)
         max_num_view = 6  # can be 6 to 9
         resolution = 512  # can be 768 or 512
-        conf = Hunyuan3DPaintConfig(max_num_view, resolution)
+        conf = Hunyuan3DPaintConfig(max_num_view, resolution, device=self.device)
         conf.realesrgan_ckpt_path = "hy3dpaint/ckpt/RealESRGAN_x4plus.pth"
         conf.multiview_cfg_path = "hy3dpaint/cfgs/hunyuan-paint-pbr.yaml"
         conf.custom_pipeline = "hy3dpaint/hunyuanpaintpbr"
@@ -212,7 +217,10 @@ class ModelWorker:
             logger.warning(f"Using untextured mesh as fallback: {final_save_path}")
 
         if self.low_vram_mode:
-            torch.cuda.empty_cache()
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+            elif hasattr(torch, "mps") and torch.backends.mps.is_available():
+                torch.mps.empty_cache()
             
         logger.info("---Total generation takes %s seconds ---" % (time.time() - start_time))
-        return final_save_path, uid 
+        return final_save_path, uid

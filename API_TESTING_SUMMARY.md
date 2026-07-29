@@ -1,4 +1,4 @@
-# Hunyuan3D API Testing Summary
+# Hunyuan-mcp-webui API Testing Summary
 
 ## ✅ Successfully Implemented
 
@@ -171,4 +171,4 @@ The API documentation enhancement is **complete and working**. Users can now:
 - ✅ Use the API with confidence
 - ✅ Avoid mesh upload related errors
 
-The FastAPI server now provides a professional, well-documented interface for the Hunyuan3D API with full parameter visibility and validation, simplified to focus on image-to-3D generation. 
+The FastAPI server now provides a professional, well-documented interface for the Hunyuan-mcp-webui API with full parameter visibility and validation, simplified to focus on image-to-3D generation.

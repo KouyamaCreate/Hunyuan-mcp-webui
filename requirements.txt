@@ -44,6 +44,7 @@ configargparse==1.7
 gradio==5.33.0
 fastapi==0.115.12
 uvicorn==0.34.3
+python-multipart==0.0.20
 
 # Utilities
 tqdm==4.66.5
@@ -65,4 +66,3 @@ timm
 pythreejs
 torchdiffeq
 deepspeed
-

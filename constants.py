@@ -1,5 +1,5 @@
 """
-Constants and error messages for Hunyuan3D API server.
+Constants and error messages for Hunyuan-mcp-webui API server.
 """
 
 # Error messages
@@ -11,9 +11,9 @@ DEFAULT_SAVE_DIR = 'gradio_cache'
 DEFAULT_WORKER_ID = None  # Will be generated if None
 
 # API metadata
-API_TITLE = "Hunyuan3D API Server"
+API_TITLE = "Hunyuan-mcp-webui API Server"
 API_DESCRIPTION = """
-# Hunyuan3D 2.1 API Server
+# Hunyuan-mcp-webui API Server using Tencent Hunyuan3D 2.1
 
 This API server provides endpoints for generating 3D models from 2D images using the Hunyuan3D model.
 
@@ -35,17 +35,17 @@ This API server provides endpoints for generating 3D models from 2D images using
 ## Model Information
 
 - **Model**: Hunyuan3D-2.1 by Tencent
-- **License**: TENCENT HUNYUAN NON-COMMERCIAL LICENSE AGREEMENT
+- **License**: TENCENT HUNYUAN 3D 2.1 COMMUNITY LICENSE AGREEMENT
 - **Capabilities**: Image-to-3D, Texture Generation
 """
 API_VERSION = "2.1.0"
 API_CONTACT = {
-    "name": "Hunyuan3D Team",
-    "url": "https://github.com/Tencent/Hunyuan3D",
+    "name": "Hunyuan-mcp-webui contributors",
+    "url": "https://github.com/KouyamaCreate/Hunyuan-mcp-webui",
 }
 API_LICENSE_INFO = {
-    "name": "TENCENT HUNYUAN NON-COMMERCIAL LICENSE AGREEMENT",
-    "url": "https://github.com/Tencent/Hunyuan3D/blob/main/LICENSE",
+    "name": "TENCENT HUNYUAN 3D 2.1 COMMUNITY LICENSE AGREEMENT",
+    "url": "https://github.com/KouyamaCreate/Hunyuan-mcp-webui/blob/main/LICENSE",
 }
 
 # API tags metadata
@@ -58,4 +58,4 @@ API_TAGS_METADATA = [
         "name": "status",
         "description": "Task status and health check endpoints. Monitor generation progress and service health.",
     },
-] 
+]

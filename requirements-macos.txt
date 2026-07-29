@@ -1,0 +1,75 @@
+# Apple Silicon / macOS dependencies for Hunyuan-mcp-webui.
+# Keep the official versions where they have universal or arm64 wheels.
+
+# PyTorch with the Apple MPS backend (do not use the CUDA index on macOS).
+torch==2.5.1
+torchvision==0.20.1
+torchaudio==2.5.1
+
+# Build tools
+ninja==1.11.1.1
+pybind11==2.13.4
+
+# Core ML/Deep Learning
+transformers==4.46.0
+diffusers==0.30.0
+accelerate==1.1.1
+pytorch-lightning==1.9.5
+huggingface-hub==0.30.2
+safetensors==0.4.4
+
+# Scientific Computing
+numpy==1.24.4
+scipy==1.14.1
+einops==0.8.0
+pandas==2.2.2
+
+# Computer Vision & Image Processing
+opencv-python==4.10.0.84
+imageio==2.36.0
+scikit-image==0.24.0
+rembg==2.0.65
+realesrgan==0.3.0
+tb_nightly==2.18.0a20240726
+basicsr==1.4.2
+
+# 3D Mesh Processing
+trimesh==4.4.7
+# 2022.2.post3 has no macOS arm64 wheel; this version does.
+pymeshlab==2025.7.post1
+pygltflib==1.16.3
+open3d==0.18.0
+
+# Configuration Management
+omegaconf==2.3.0
+pyyaml==6.0.2
+configargparse==1.7
+
+# Web framework / demo
+gradio==5.33.0
+fastapi==0.115.12
+uvicorn==0.34.3
+python-multipart==0.0.20
+# Keep the web stack compatible with the pinned Gradio/FastAPI versions.
+starlette==0.46.2
+sse-starlette==2.2.1
+
+# Model Context Protocol server (FastMCP v1 API)
+mcp==1.28.1
+
+# Utilities
+tqdm==4.66.5
+psutil==6.0.0
+timm
+pythreejs
+torchdiffeq
+torchmetrics==1.6.0
+pydantic==2.11.10
+onnxruntime==1.16.3
+
+# Deliberately omitted on macOS:
+# - cupy-cuda12x: CUDA-only
+# - deepspeed: CUDA/Linux-oriented and not needed for inference
+# - bpy: no reliable Apple Silicon wheel; GLB conversion has a trimesh fallback
+# xatlas is built separately by setup_macos.sh because its source build uses
+# the virtualenv's ninja executable.

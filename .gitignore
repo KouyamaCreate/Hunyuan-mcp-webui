@@ -161,6 +161,12 @@ dmypy.json
 # Cython debug symbols
 cython_debug/
 gradio_cache/
+save_dir/
+.uv-cache/
+.uv-cache-macos/
+shape_macos.glb
+mcp_output/
+web_jobs/
 # PyCharm
 #  JetBrains specific template is maintained in a separate JetBrains.gitignore that can
 #  be found at https://github.com/github/gitignore/blob/main/Global/JetBrains.gitignore
@@ -182,4 +188,3 @@ demo_textured_roughness.jpg
 demo_untextured.glb
 white_mesh_remesh.obj
 hy3dpaint/ckpt/
-

@@ -1,5 +1,5 @@
 """
-Logging utilities for Hunyuan3D API server.
+Logging utilities for Hunyuan-mcp-webui API server.
 """
 import logging
 import logging.handlers
@@ -110,4 +110,4 @@ def pretty_print_semaphore(semaphore):
     """
     if semaphore is None:
         return "None"
-    return f"Semaphore(value={semaphore._value}, locked={semaphore.locked()})" 
+    return f"Semaphore(value={semaphore._value}, locked={semaphore.locked()})"

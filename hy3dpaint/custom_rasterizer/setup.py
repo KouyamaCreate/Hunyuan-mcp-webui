@@ -11,21 +11,34 @@
 # optimizer states), machine-learning model code, inference-enabling code, training-enabling code,
 # fine-tuning enabling code and other elements of the foregoing made publicly available
 # by Tencent in accordance with TENCENT HUNYUAN COMMUNITY LICENSE AGREEMENT.
+# NOTICE: Modified for Hunyuan-mcp-webui Apple Silicon compatibility. See LICENSE and Notice.txt.
 
-from setuptools import setup, find_packages
+import os
+
+from setuptools import find_packages, setup
 import torch
-from torch.utils.cpp_extension import BuildExtension, CUDAExtension, CppExtension
+from torch.utils.cpp_extension import BuildExtension, CppExtension, CUDAExtension, CUDA_HOME
 
-# build custom rasterizer
 
-custom_rasterizer_module = CUDAExtension(
-    "custom_rasterizer_kernel",
-    [
-        "lib/custom_rasterizer_kernel/rasterizer.cpp",
-        "lib/custom_rasterizer_kernel/grid_neighbor.cpp",
-        "lib/custom_rasterizer_kernel/rasterizer_gpu.cu",
-    ],
-)
+base_sources = [
+    "lib/custom_rasterizer_kernel/rasterizer.cpp",
+    "lib/custom_rasterizer_kernel/grid_neighbor.cpp",
+]
+use_cuda = torch.cuda.is_available() and CUDA_HOME is not None and os.uname().sysname != "Darwin"
+
+if use_cuda:
+    custom_rasterizer_module = CUDAExtension(
+        "custom_rasterizer_kernel",
+        base_sources + ["lib/custom_rasterizer_kernel/rasterizer_gpu.cu"],
+        define_macros=[("WITH_CUDA", None)],
+    )
+else:
+    # Apple Silicon uses the CPU implementation for the paint renderer. The
+    # neural diffusion models still run on MPS; only rasterization is CPU-side.
+    custom_rasterizer_module = CppExtension(
+        "custom_rasterizer_kernel",
+        base_sources,
+    )
 
 setup(
     packages=find_packages(),

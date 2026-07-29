@@ -1,4 +1,32 @@
 
+<h1 align="center">Hunyuan-mcp-webui</h1>
+
+<p align="center">Apple Silicon向けのHunyuan MCPサーバー + ブラウザWeb UI統合</p>
+
+> This is an independent integration project and is not affiliated with,
+> sponsored by, or endorsed by Tencent. Tencent Hunyuan sources and models
+> remain subject to the original licenses and notices in this repository.
+
+## このプロジェクトの追加機能
+
+- MCP stdioサーバーから画像→GLB、多方向画像→GLBを外部プログラムから呼び出せます。
+- Web UIで画像選択→3Dプレビューを実行できます。
+- テキスト→Codex app-serverによる4方向プロンプト整理→HunyuanDiT画像生成→Hunyuan3D-2mvという経路を使えます。
+- Apple SiliconではShapeをMPS中心、Paintの互換処理をCPU中心に構成しています。
+
+## Macで起動
+
+```bash
+./setup_macos.sh
+./run_web_ui.sh
+```
+
+ブラウザで `http://127.0.0.1:8090` を開きます。MCPサーバーだけを起動する場合は `./run_mcp_server.sh` を使います。
+
+権利関係は [RIGHTS_AND_LICENSES.md](RIGHTS_AND_LICENSES.md) を確認してください。
+
+---
+
 <p align="center">
   <img src="assets/images/teaser.jpg">
 </p>

@@ -2,7 +2,7 @@
 
 This docker setup is tested on Windows 10.
 
-make sure you are under this directory yourworkspace/Hunyuan3D-2.1/docker
+make sure you are under this directory yourworkspace/Hunyuan-mcp-webui/docker
 
 Build docker image:
 

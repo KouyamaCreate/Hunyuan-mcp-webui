@@ -21,6 +21,7 @@
 # optimizer states), machine-learning model code, inference-enabling code, training-enabling code,
 # fine-tuning enabling code and other elements of the foregoing made publicly available
 # by Tencent in accordance with TENCENT HUNYUAN COMMUNITY LICENSE AGREEMENT.
+# NOTICE: Modified for Hunyuan-mcp-webui Apple Silicon compatibility. See LICENSE and Notice.txt.
 
 import numpy as np
 import torch
@@ -256,7 +257,7 @@ class SingleImageEncoder(nn.Module):
         if self.disable_drop:
             return outputs
         else:
-            random_p = torch.rand(len(image), device='cuda')
+            random_p = torch.rand(len(image), device=image.device)
             remain_bool_tensor = random_p > self.drop_ratio
             outputs['main'] *= remain_bool_tensor.view(-1,1,1)
         return outputs

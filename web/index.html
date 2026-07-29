@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hunyuan-mcp-webui</title>
+  <script type="module" src="https://unpkg.com/@google/model-viewer@3.1.1/dist/model-viewer.min.js"></script>
+  <style>
+    :root { color-scheme: dark; --bg: #090b10; --panel: #11151d; --line: #252c39; --muted: #8b96a8; --text: #eef2f7; --accent: #9ee7c2; --accent-2: #6cbcff; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: radial-gradient(circle at 75% 0%, #182334 0, var(--bg) 42rem); color: var(--text); font: 15px/1.5 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; }
+    .shell { max-width: 1440px; margin: 0 auto; padding: 32px 24px 48px; }
+    header { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 28px; }
+    .eyebrow { color: var(--accent); letter-spacing: .12em; text-transform: uppercase; font-size: 11px; font-weight: 700; }
+    h1 { margin: 5px 0 4px; font-size: clamp(28px, 4vw, 48px); line-height: 1.08; letter-spacing: -.04em; }
+    .lead { margin: 0; color: var(--muted); max-width: 650px; }
+    .health { border: 1px solid var(--line); border-radius: 999px; padding: 8px 13px; color: var(--muted); white-space: nowrap; font-size: 12px; }
+    .health.ok { color: var(--accent); border-color: #275341; }
+    .layout { display: grid; grid-template-columns: minmax(320px, .86fr) minmax(420px, 1.14fr); gap: 18px; align-items: start; }
+    .panel { background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line); border-radius: 20px; padding: 20px; box-shadow: 0 18px 70px #0005; }
+    .panel h2 { margin: 0 0 4px; font-size: 18px; letter-spacing: -.02em; }
+    .sub { color: var(--muted); margin: 0 0 18px; font-size: 13px; }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+    button, select, input, textarea { font: inherit; }
+    button { cursor: pointer; }
+    .tab { border: 1px solid var(--line); border-radius: 12px; background: #0d1118; color: var(--muted); padding: 11px 10px; text-align: left; }
+    .tab.active { color: var(--text); border-color: #477b69; background: #14241e; }
+    .tab strong { display: block; font-size: 13px; color: inherit; }
+    .tab span { display: block; font-size: 11px; margin-top: 3px; }
+    .drop { border: 1px dashed #496176; border-radius: 16px; padding: 28px 18px; text-align: center; background: #0c1118; transition: .2s ease; }
+    .drop.over { border-color: var(--accent-2); background: #132235; }
+    .drop.has-file { padding: 12px; }
+    .drop img { display: block; width: 100%; max-height: 260px; object-fit: contain; border-radius: 10px; background: #080a0e; margin-bottom: 10px; }
+    .drop-title { font-weight: 650; }
+    .drop-note { color: var(--muted); font-size: 12px; margin-top: 5px; }
+    .file-button, .primary { border: 0; border-radius: 11px; padding: 12px 16px; font-weight: 700; }
+    .file-button { background: #263448; color: var(--text); margin-top: 14px; }
+    .primary { width: 100%; background: var(--accent); color: #07140d; margin-top: 17px; }
+    .primary:disabled { opacity: .45; cursor: wait; }
+    textarea, select, input[type=number] { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 10px 11px; background: #0a0e14; color: var(--text); outline: none; }
+    textarea:focus, select:focus, input:focus { border-color: #5f9ac1; }
+    textarea { min-height: 128px; resize: vertical; }
+    label { display: block; color: var(--muted); font-size: 12px; margin: 0 0 7px; }
+    .field { margin-top: 15px; }
+    .settings { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .hint { color: var(--muted); font-size: 12px; margin: 13px 0 0; }
+    .hidden { display: none !important; }
+    .progress-wrap { margin-top: 18px; }
+    .progress-line { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+    .progress-line span:last-child { color: var(--accent); }
+    progress { width: 100%; height: 8px; margin-top: 9px; accent-color: var(--accent); }
+    .view-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 16px; }
+    .view-card { background: #0a0e14; border: 1px solid var(--line); border-radius: 11px; overflow: hidden; }
+    .view-card img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; background: #fff; }
+    .view-card span { display: block; color: var(--muted); font-size: 11px; padding: 6px 8px; }
+    model-viewer { width: 100%; height: min(68vh, 690px); min-height: 430px; border-radius: 14px; background: radial-gradient(circle at 50% 34%, #25344a 0, #0a0d13 68%); }
+    .viewer-empty { min-height: 430px; border: 1px dashed var(--line); border-radius: 14px; display: grid; place-items: center; color: var(--muted); text-align: center; padding: 40px; }
+    .result-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 14px; }
+    .download { color: #07140d; background: var(--accent); border-radius: 10px; padding: 9px 13px; text-decoration: none; font-weight: 700; font-size: 12px; }
+    .error { color: #ff9a9a; white-space: pre-wrap; }
+    @media (max-width: 880px) { .layout { grid-template-columns: 1fr; } header { display: block; } .health { display: inline-block; margin-top: 15px; } model-viewer { min-height: 380px; } }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div>
+        <div class="eyebrow">Local Apple Silicon workflow</div>
+        <h1>Hunyuan-mcp-webui</h1>
+        <p class="lead">画像を選ぶか、テキストから4方向の画像を生成して、そのまま3Dモデルへ変換します。</p>
+      </div>
+      <div id="health" class="health">runtime を確認中…</div>
+    </header>
+
+    <section class="layout">
+      <div class="panel">
+        <h2>入力</h2>
+        <p class="sub">生成方式を選択してください。</p>
+        <div class="tabs">
+          <button type="button" class="tab active" data-mode="prompt"><strong>テキスト → 3D</strong><span>4方向画像を経由</span></button>
+          <button type="button" class="tab" data-mode="image"><strong>画像 → 3D</strong><span>2.1 Shapeモデル</span></button>
+        </div>
+
+        <form id="job-form">
+          <div id="prompt-fields">
+            <div class="field">
+              <label for="prompt">オブジェクトの説明</label>
+              <textarea id="prompt" placeholder="例: 白いセラミックの小型ロボット、丸い頭、短い脚、シンプルな工業デザイン"></textarea>
+            </div>
+            <div class="field">
+              <label for="provider">多方向プロンプトの作成方法</label>
+              <select id="provider">
+                <option value="codex_app_server">Codex app-server + HunyuanDiT（推奨）</option>
+                <option value="local_hunyuan_dit">ローカルHunyuanDiTのみ</option>
+              </select>
+            </div>
+            <p class="hint">Codex app-serverは1つの説明をfront / left / back / rightへ整理し、画像生成はMac上のHunyuanDiTが行います。</p>
+          </div>
+
+          <div id="image-fields" class="hidden">
+            <div id="drop" class="drop">
+              <div id="drop-content">
+                <div class="drop-title">画像をここへドロップ</div>
+                <div class="drop-note">PNG / JPG / WEBP</div>
+              </div>
+              <img id="input-preview" class="hidden" alt="入力画像プレビュー">
+              <button type="button" id="choose-file" class="file-button">ファイルを選択</button>
+              <input id="file" type="file" accept="image/png,image/jpeg,image/webp" class="hidden">
+            </div>
+          </div>
+
+          <div class="field settings">
+            <div><label for="steps">3D steps</label><input id="steps" type="number" min="1" max="100" value="5"></div>
+            <div><label for="seed">seed</label><input id="seed" type="number" min="0" value="1234"></div>
+            <div><label for="resolution">octree resolution</label><input id="resolution" type="number" min="64" max="512" step="64" value="128"></div>
+            <div><label for="chunks">num chunks</label><input id="chunks" type="number" min="1" value="512"></div>
+          </div>
+          <button id="submit" class="primary" type="submit">4方向画像を生成して3Dへ</button>
+          <div class="progress-wrap">
+            <div class="progress-line"><span id="status-message">待機中</span><span id="status-percent">0%</span></div>
+            <progress id="progress" max="100" value="0"></progress>
+          </div>
+        </form>
+        <p id="error" class="hint error"></p>
+      </div>
+
+      <div class="panel">
+        <h2>プレビュー</h2>
+        <p class="sub">生成途中は多方向画像、完了後はGLBを表示します。</p>
+        <div id="viewer-empty" class="viewer-empty">ここに3Dモデルが表示されます</div>
+        <model-viewer id="viewer" class="hidden" camera-controls auto-rotate shadow-intensity="1.1" exposure="1.05" ar alt="Hunyuan-mcp-webui生成モデル"></model-viewer>
+        <div id="view-grid" class="view-grid"></div>
+        <div id="result-bar" class="result-bar hidden">
+          <span id="result-summary" class="hint"></span>
+          <a id="download" class="download" download>GLBをダウンロード</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let mode = 'prompt';
+    let selectedFile = null;
+    let pollTimer = null;
+
+    function setMode(next) {
+      mode = next;
+      document.querySelectorAll('.tab').forEach((tab) => tab.classList.toggle('active', tab.dataset.mode === mode));
+      $('prompt-fields').classList.toggle('hidden', mode !== 'prompt');
+      $('image-fields').classList.toggle('hidden', mode !== 'image');
+      $('submit').textContent = mode === 'prompt' ? '4方向画像を生成して3Dへ' : '画像から3Dを生成';
+    }
+    document.querySelectorAll('.tab').forEach((tab) => tab.addEventListener('click', () => setMode(tab.dataset.mode)));
+
+    function showFile(file) {
+      if (!file || !file.type.startsWith('image/')) return;
+      selectedFile = file;
+      $('drop').classList.add('has-file');
+      $('drop-content').classList.add('hidden');
+      $('input-preview').src = URL.createObjectURL(file);
+      $('input-preview').classList.remove('hidden');
+    }
+    $('choose-file').addEventListener('click', () => $('file').click());
+    $('file').addEventListener('change', (event) => showFile(event.target.files[0]));
+    ['dragenter', 'dragover'].forEach((name) => $('drop').addEventListener(name, (event) => { event.preventDefault(); $('drop').classList.add('over'); }));
+    ['dragleave', 'drop'].forEach((name) => $('drop').addEventListener(name, (event) => { event.preventDefault(); $('drop').classList.remove('over'); }));
+    $('drop').addEventListener('drop', (event) => showFile(event.dataTransfer.files[0]));
+
+    function setStatus(message, percent) {
+      $('status-message').textContent = message || '処理中';
+      $('status-percent').textContent = `${percent || 0}%`;
+      $('progress').value = percent || 0;
+    }
+    function renderViews(data) {
+      const urls = data.view_urls || {};
+      const order = ['front', 'left', 'back', 'right', 'input'];
+      $('view-grid').innerHTML = '';
+      order.filter((name) => urls[name]).forEach((name) => {
+        const card = document.createElement('div');
+        card.className = 'view-card';
+        const image = document.createElement('img');
+        image.src = `${urls[name]}?t=${Date.now()}`;
+        image.alt = name;
+        const label = document.createElement('span');
+        label.textContent = name.toUpperCase();
+        card.append(image, label);
+        $('view-grid').append(card);
+      });
+    }
+    function renderResult(data) {
+      if (data.status !== 'completed') return;
+      const url = `${data.output_url}?t=${Date.now()}`;
+      $('viewer').src = url;
+      $('viewer').classList.remove('hidden');
+      $('viewer-empty').classList.add('hidden');
+      $('download').href = data.output_url;
+      $('result-summary').textContent = data.result ? `${data.result.vertices || 0} vertices / ${data.result.faces || 0} faces` : 'GLB ready';
+      $('result-bar').classList.remove('hidden');
+    }
+    async function pollJob(jobId) {
+      const response = await fetch(`/api/jobs/${jobId}`);
+      const data = await response.json();
+      setStatus(data.message, data.progress);
+      renderViews(data);
+      if (data.status === 'completed') {
+        renderResult(data);
+        $('submit').disabled = false;
+        clearInterval(pollTimer);
+      } else if (data.status === 'failed') {
+        $('error').textContent = `${data.message || '失敗'}\n${data.error || ''}`;
+        $('submit').disabled = false;
+        clearInterval(pollTimer);
+      }
+    }
+    $('job-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      $('error').textContent = '';
+      if (mode === 'prompt' && !$('prompt').value.trim()) { $('error').textContent = 'プロンプトを入力してください'; return; }
+      if (mode === 'image' && !selectedFile) { $('error').textContent = '画像を選択してください'; return; }
+      $('submit').disabled = true;
+      $('result-bar').classList.add('hidden');
+      $('viewer').classList.add('hidden');
+      $('viewer-empty').classList.remove('hidden');
+      setStatus('送信しています', 1);
+      const form = new FormData();
+      form.append('mode', mode);
+      form.append('provider', $('provider').value);
+      form.append('prompt', $('prompt').value);
+      if (selectedFile) form.append('image', selectedFile);
+      form.append('steps', $('steps').value);
+      form.append('seed', $('seed').value);
+      form.append('octree_resolution', $('resolution').value);
+      form.append('num_chunks', $('chunks').value);
+      try {
+        const response = await fetch('/api/jobs', { method: 'POST', body: form });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || 'ジョブを開始できません');
+        clearInterval(pollTimer);
+        await pollJob(data.job_id);
+        pollTimer = setInterval(() => pollJob(data.job_id).catch((error) => { $('error').textContent = error.message; }), 900);
+      } catch (error) {
+        $('submit').disabled = false;
+        $('error').textContent = error.message;
+        setStatus('エラー', 0);
+      }
+    });
+    fetch('/api/health').then((response) => response.json()).then((data) => {
+      const codex = data.codex_app_server ? 'Codex app-server 接続可' : 'Codex app-server 未検出';
+      $('health').textContent = `${data.device} · ${codex}`;
+      $('health').classList.add('ok');
+    }).catch(() => { $('health').textContent = 'runtime 接続失敗'; });
+  </script>
+</body>
+</html>

@@ -1,6 +1,6 @@
-# Hunyuan3D API Documentation
+# Hunyuan-mcp-webui API Documentation
 
-This document explains how the FastAPI documentation has been enhanced to provide comprehensive parameter documentation for the Hunyuan3D API server.
+This document explains how the FastAPI documentation has been enhanced to provide comprehensive parameter documentation for the Hunyuan-mcp-webui API server.
 
 ## Overview
 
@@ -245,4 +245,4 @@ To add new parameters or endpoints:
 
 ## Conclusion
 
-The enhanced API documentation provides a professional, user-friendly interface for the Hunyuan3D API. Users can now understand all parameters, test endpoints interactively, and integrate the API more easily into their applications. 
+The enhanced API documentation provides a professional, user-friendly interface for the Hunyuan-mcp-webui API. Users can now understand all parameters, test endpoints interactively, and integrate the API more easily into their applications.
