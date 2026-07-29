@@ -16,3 +16,4 @@
 - 2026-07-29追記: Codex native Image Gen→Hunyuan3D-2.1 Shape→Paint-2.1→Blender Headlessの単一画像実E2Eが成功した。PaintはMPS 6 view・256px、CPU 2048px bakeで265.11秒。出力PBRとBlender後のLOD0/1/2・collider・canonical manifestを検証済み。未完了は2mv、人型rigging、Unity Editor実行。
 - 2026-07-29追記: Codex native Image Genのfront/left/back/right→Hunyuan3D-2mv→Paint-2.1→Blender→Three.js WebGLの実E2Eが成功した。2mvはMPS query chunk 512で24分34秒、112,986 vertices / 225,968 faces。Paintは14分50秒、Three.jsはPBR texture 2・QA healthy・error 0。未完了は人型rigging、Unity Editor実行、runtime LOD切替。
 - 2026-07-29追記: Blender 4.5実リギング（18骨、weight 100%、2 pose QA、GLB再import）と、Three.jsの実2mv `THREE.LOD` 3段・重複描画0が成功した。Unity EditorだけはLicensing Client IPC解消待ちだが、Three.js実ゲーム統合経路は完了した。
+- 2026-07-30追記: 3役repoをpublic公開し、認証なしfresh cloneから再検証した。実2mv PBR heroを使うSignal Runで3/3収集、300点、勝利、restartまでE2E成功。旧6repoは照合後に専用Trash folderへ移動済み。

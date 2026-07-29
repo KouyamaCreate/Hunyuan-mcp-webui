@@ -227,3 +227,12 @@
 - 非人型入力は`non_humanoid_asset`、automatic weights失敗は専用error codeとして機械可読にした。
 - Game Integrationでmanifest `mesh.lods`のLOD0/1/2を1つの`THREE.LOD`へmappingし、重複描画を解消した。
 - 実2mv GLB Playwright E2Eで3 levels、`duplicateRenderNodes: 0`、page error 0を確認した。
+
+## 2026-07-30（public release・Signal Run）
+
+- Three.js縦切りを小規模ゲーム`Signal Run`へ拡張した。開始、WASD移動、3個のsignal core、60秒timer、sentinel、300点score、勝敗、結果overlay、restartを実装した。
+- 実2mv PBR GLBを外部workspaceから読み込み、LOD0/1/2、3/3回収、`WON`、勝利screenshot、再起動までPlaywright 4件で確認した。
+- Asset Generation、Asset Processing、Game IntegrationをGitHub public repositoryへ公開した。
+- 全repoでREADME、license/notice、third-party notice、SECURITY、CONTRIBUTING、CI、生成物・weights・secret除外を整備した。
+- 認証helperを無効化したfresh cloneで、MCP軽量test、Processing公開監査/test、Game contract/Unity静的/Three.js unit/build/browser E2Eを再実行した。
+- 旧6repoはsource path照合後、復元可能な`~/.Trash/Hunyuan3D-pre-consolidation-20260730-0138/`へ移動した。

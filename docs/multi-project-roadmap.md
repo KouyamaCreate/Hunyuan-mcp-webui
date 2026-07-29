@@ -126,7 +126,7 @@ Three.jsで1 character、1 enemy、3〜5 props、1 roomを作り、同一manifes
 
 ゲーム仕様からasset一覧を生成し、MCP経由で生成・加工・importを実行する。QA失敗時はrepair/regenerate/profile変更を選び、checkpointから最終buildまで再開可能にする。主人公、重要asset、license不明素材だけapproval gateを残す。
 
-## 8. 現在の実装状況（2026-07-29）
+## 8. 現在の実装状況（2026-07-30）
 
 | 項目 | 状態 |
 | --- | --- |
@@ -138,6 +138,7 @@ Three.jsで1 character、1 enemy、3〜5 props、1 roomを作り、同一manifes
 | Web UI mock API / E2E / real MCP bridge | 完了 |
 | Blender canonical processor / 実Blender 4.5 round-trip | 完了、PBR保持LOD export・18骨humanoid rigging実検証成功 |
 | Three.js manifest/import/E2E | 完了、任意asset選択・THREE.LOD実2mv E2E成功 |
+| Three.js小規模ゲーム | 完了、Signal Runの開始・移動・3個収集・score・timer・勝敗・restartを実2mv PBR assetでE2E成功 |
 | Unity manifest/import static validation | 完了、Unity license IPC解消待ち |
 | 3役repoへの物理統合 | 完了 |
 | 役割横断mock E2E | 完了 |
@@ -145,10 +146,11 @@ Three.jsで1 character、1 enemy、3〜5 props、1 roomを作り、同一manifes
 | Macでの多方向アセット実工程 | Image Gen 4方向→2mv→Paint→Blender→Three.js成功 |
 | 人型rigging実工程 | Blender実fixtureで完了 |
 | Unity Editor実工程 | Licensing Client IPC解消待ち（Three.js経路は完了） |
+| public repository公開 | 3役すべてGitHub public化・認証helperなしfresh clone検証完了 |
 
-## 9. 移行元repo
+## 9. 移行元repoの整理
 
-以下は統合元として一時保持する。統合先のtest、差分照合、履歴保存方針が確定するまで削除しない。
+以下の統合元は、相対source path照合、3役全test、public repository、fresh clone、実2mvゲームE2Eの完了後、2026-07-30にGitHub作業folderから削除した。
 
 - `Hunyuan3D-image-worker`
 - `Hunyuan3D-shape-worker`
@@ -157,7 +159,7 @@ Three.jsで1 character、1 enemy、3〜5 props、1 roomを作り、同一manifes
 - `Hunyuan3D-game-threejs`
 - `Hunyuan3D-game-unity`
 
-移行完了後はread-only archiveとし、今後の実装は3つの正式repoだけで行う。
+旧Three.jsにのみ残っていた差分はhash付き`dist` JavaScript 1件で、sourceから再生成可能なbuild成果物だった。旧6folderは完全消去せず、復元可能な`~/.Trash/Hunyuan3D-pre-consolidation-20260730-0138/`へ移動した。今後の実装は3つの正式repoだけで行う。
 
 ## 10. ライセンスと公開
 
@@ -166,3 +168,11 @@ Three.jsで1 character、1 enemy、3〜5 props、1 roomを作り、同一manifes
 - model weight、生成物、第三者assetをrepoへ含めない
 - public化前にdependency/model/商用利用条件/NOTICE/sample asset権利を監査
 - 権利が不明な素材はpublic releaseへ含めない
+
+公開先:
+
+- <https://github.com/KouyamaCreate/Hunyuan-mcp-webui>
+- <https://github.com/KouyamaCreate/Hunyuan3D-blender-processor>
+- <https://github.com/KouyamaCreate/Hunyuan3D-game-integration>
+
+各repoはREADME、LICENSE/NOTICE、third-party notice、SECURITY、CONTRIBUTING、CI、生成物除外を備える。Tencent由来codeを含むAsset Generationは原license/noticeを維持し、独自integrationのMIT licenseと分離する。ProcessingとGame IntegrationはTencent source/weights/outputを同梱しない独自projectとして、それぞれApache-2.0、MITで公開する。
