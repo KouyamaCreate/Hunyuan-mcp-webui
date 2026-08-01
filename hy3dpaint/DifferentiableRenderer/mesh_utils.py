@@ -14,6 +14,8 @@
 # NOTICE: Modified for Hunyuan-mcp-webui Apple Silicon compatibility. See LICENSE and Notice.txt.
 
 import os
+import sys
+import traceback
 import cv2
 import math
 import numpy as np
@@ -294,7 +296,10 @@ def convert_obj_to_glb(
         try:
             # Keep the Mac path Blender-free. TextureGenPipeline writes the
             # maps next to the OBJ, so pygltflib can preserve the PBR inputs.
-            from hy3dpaint.convert_utils import create_glb_with_pbr_materials
+            try:
+                from convert_utils import create_glb_with_pbr_materials
+            except ImportError:
+                from hy3dpaint.convert_utils import create_glb_with_pbr_materials
 
             base_path = os.path.splitext(obj_path)[0]
             textures = {
@@ -307,6 +312,8 @@ def convert_obj_to_glb(
                 create_glb_with_pbr_materials(obj_path, textures, glb_path)
             else:
                 trimesh.load(obj_path).export(glb_path)
-            return True
+            return os.path.isfile(glb_path)
         except Exception:
+            print(f"OBJ to GLB conversion failed: {obj_path} -> {glb_path}", file=sys.stderr)
+            traceback.print_exc(file=sys.stderr)
             return False

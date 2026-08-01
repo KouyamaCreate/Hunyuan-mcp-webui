@@ -21,7 +21,7 @@
     },
     "revision": {"type": "integer", "minimum": 1},
     "category": {
-      "enum": ["prop", "character", "environment", "vehicle", "unknown"]
+      "enum": ["prop", "character", "creature", "environment", "vehicle", "unknown"]
     },
     "stage": {
       "enum": [
@@ -36,6 +36,9 @@
         "failed"
       ]
     },
+    "role": {"type": "string", "minLength": 1},
+    "tags": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "metadata": {"type": "object"},
     "source": {
       "type": "object",
       "additionalProperties": true,

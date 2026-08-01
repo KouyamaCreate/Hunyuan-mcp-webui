@@ -201,7 +201,9 @@ class Hunyuan3DPaintPipeline:
         self.render.save_mesh(output_mesh_path, downsample=True)
 
         if save_glb:
-            convert_obj_to_glb(output_mesh_path, output_mesh_path.replace(".obj", ".glb"))
+            converted = convert_obj_to_glb(output_mesh_path, output_mesh_path.replace(".obj", ".glb"))
             output_glb_path = output_mesh_path.replace(".obj", ".glb")
+            if not converted or not os.path.isfile(output_glb_path):
+                raise RuntimeError(f"OBJ to GLB conversion failed: {output_mesh_path} -> {output_glb_path}")
 
         return output_mesh_path

@@ -170,6 +170,7 @@ save_dir/
 shape_macos.glb
 mcp_output/
 web_jobs/
+asset_pack_jobs/
 # PyCharm
 #  JetBrains specific template is maintained in a separate JetBrains.gitignore that can
 #  be found at https://github.com/github/gitignore/blob/main/Global/JetBrains.gitignore

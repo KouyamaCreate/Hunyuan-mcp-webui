@@ -38,6 +38,7 @@ python3 -m texture_worker run --request /path/to/job_request.json
 - `job_result.json`: `status`、PBRテクスチャの解像度・色空間・保存先・SHA-256、処理時間、MPS/CPU分離、geometry保持検査、警告・エラー。
 - 中間形式はglTF 2.0バイナリ（GLB）、単位は入力Shapeの単位を維持します。
 - `job_result.json` はGLBと同じ出力ディレクトリに必ず書きます。大容量の実行データはGit管理しません。
+- 実Paint21では、Paintへ渡す直前に参照画像を検査し、画像端に連続する緑スクリーンだけを接続領域として透明化し、RGBを白へ置換した `reference_prepared.png` を使います。処理結果は `metrics.reference_preprocessing` に記録され、mock backendには適用しません。
 
 ## Mac実行方針
 

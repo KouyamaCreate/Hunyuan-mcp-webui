@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:hunyuan3d:pipeline:asset-pack:1.0.0",
+  "title": "Hunyuan3D resumable asset-pack state",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "pack_id", "revision", "status", "world_spec_path", "created_at", "updated_at", "assets", "errors"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "pack_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"},
+    "revision": {"type": "integer", "minimum": 1},
+    "status": {"enum": ["queued", "running", "ready_for_processing", "partial", "failed"]},
+    "world_spec_path": {"$ref": "#/$defs/relativePath"},
+    "handoff_manifest_path": {"$ref": "#/$defs/relativePath"},
+    "created_at": {"type": "string", "format": "date-time"},
+    "updated_at": {"type": "string", "format": "date-time"},
+    "assets": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/assetState"}},
+    "errors": {"type": "array", "items": {"type": "object"}},
+    "metrics": {
+      "type": "object",
+      "required": ["entrypoint", "execution_mode", "total_duration_seconds"],
+      "properties": {
+        "entrypoint": {"enum": ["mcp_stdio", "mock_test"]},
+        "execution_mode": {"enum": ["real", "mock"]},
+        "total_duration_seconds": {"type": "number", "minimum": 0},
+        "retry_count": {"type": "integer", "minimum": 0},
+        "cache_hits": {"type": "integer", "minimum": 0}
+      },
+      "additionalProperties": true
+    },
+    "metadata": {"type": "object", "default": {}}
+  },
+  "$defs": {
+    "relativePath": {
+      "type": "string",
+      "minLength": 1,
+      "not": {"pattern": "^(?:[A-Za-z]:[\\\\/]|/|~|\\\\\\\\|\\.{1,2}(?:/|$))"},
+      "pattern": "^(?!.*(?:^|/)\\.\\.(?:/|$)).+$"
+    },
+    "stageState": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "worker", "operation", "status", "attempts", "request_path"],
+      "properties": {
+        "name": {"enum": ["reference", "shape", "texture", "handoff"]},
+        "worker": {"enum": ["image", "shape", "texture", "blender"]},
+        "operation": {"type": "string", "minLength": 1},
+        "status": {"enum": ["pending", "running", "succeeded", "failed", "blocked"]},
+        "attempts": {"type": "integer", "minimum": 0},
+        "request_path": {"$ref": "#/$defs/relativePath"},
+        "result_path": {"$ref": "#/$defs/relativePath"},
+        "artifacts": {"type": "array", "items": {"$ref": "#/$defs/relativePath"}, "default": []},
+        "error": {"type": ["object", "null"]},
+        "metrics": {
+          "type": "object",
+          "properties": {
+            "duration_seconds": {"type": "number", "minimum": 0},
+            "backend": {"type": ["string", "null"]},
+            "model": {"type": ["string", "null"]},
+            "retry_count": {"type": "integer", "minimum": 0},
+            "cache_hit": {"type": "boolean"}
+          },
+          "additionalProperties": true
+        }
+      }
+    },
+    "assetState": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["asset_id", "category", "reference_mode", "status", "stages"],
+      "properties": {
+        "asset_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"},
+        "category": {"enum": ["character", "creature", "environment", "prop"]},
+        "tags": {"type": "array", "items": {"type": "string", "minLength": 1}, "default": []},
+        "role": {"type": "string", "minLength": 1},
+        "metadata": {"type": "object", "default": {}},
+        "reference_mode": {"enum": ["single", "multiview"]},
+        "status": {"enum": ["pending", "running", "ready_for_processing", "failed"]},
+        "stages": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"$ref": "#/$defs/stageState"}}
+      }
+    }
+  }
+}

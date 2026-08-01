@@ -103,8 +103,23 @@ class JobRequest:
         return str(value) if value is not None else None
 
     @property
+    def backend(self) -> str:
+        return str(self.options.get("backend", "native"))
+
+    @property
     def timeout_seconds(self) -> float:
         return float(self.options.get("timeout_seconds", 300.0))
+
+    @property
+    def concept_image_path(self) -> Path | None:
+        value = self.input.get("concept_image_path")
+        if value is None:
+            return None
+        path = Path(str(value)).expanduser()
+        if not path.is_absolute():
+            base = self.source_file.parent if self.source_file else Path.cwd()
+            path = base / path
+        return path.resolve()
 
     @property
     def output_dir(self) -> Path | None:
@@ -141,6 +156,11 @@ class JobRequest:
         input_value = _require_object(value.get("input"), "input")
         prompt = _require_non_empty_string(input_value.get("prompt"), "input.prompt")
         input_value["prompt"] = prompt
+        concept_image = input_value.get("concept_image_path")
+        if concept_image is not None:
+            input_value["concept_image_path"] = _require_non_empty_string(
+                concept_image, "input.concept_image_path"
+            )
         options = _require_object(value.get("options"), "options", default={})
         output = _require_object(value.get("output"), "output", default={})
         metadata = _require_object(value.get("metadata"), "metadata", default={})
@@ -148,6 +168,10 @@ class JobRequest:
         model = options.get("model")
         if model is not None:
             options["model"] = _require_non_empty_string(model, "options.model")
+        backend = options.get("backend", "native")
+        if backend not in {"native", "mock"}:
+            raise JobRequestError("options.backend must be one of: native, mock")
+        options["backend"] = backend
         options["timeout_seconds"] = _validate_timeout(options.get("timeout_seconds", 300.0))
         # Validate now so a malformed output directory cannot fail after a
         # partially-created job directory has already been selected.

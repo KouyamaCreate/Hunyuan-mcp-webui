@@ -15,6 +15,7 @@ from .backends import BackendError, BackendOutput, backend_for
 from .config import ConfigError, resolve_device
 from .contract import ContractError, validate_request, validate_result
 from .glb import GlbError, geometry_signature, pbr_summary, read_glb
+from .reference import prepare_reference
 
 
 _JOB_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
@@ -228,7 +229,16 @@ def run_job(raw_request: dict[str, Any]) -> dict[str, Any]:
         output_path = output_dir / request["output"]["glb_name"]
         if output_path.resolve() == mesh_path.resolve():
             raise ContractError("output GLB must not overwrite input mesh GLB")
-        backend_output = backend.generate(mesh_path, image_path, output_path, options, device_plan)
+        reference_path = image_path
+        reference_preprocessing: dict[str, Any] = {
+            "enabled": False,
+            "mode": "not_required_for_backend",
+            "source": str(image_path.resolve()),
+            "output": str(image_path.resolve()),
+        }
+        if selected_backend == "paint21":
+            reference_path, reference_preprocessing = prepare_reference(image_path, output_dir)
+        backend_output = backend.generate(mesh_path, reference_path, output_path, options, device_plan)
         after_geometry = geometry_signature(backend_output.glb_path)
         output_pbr = pbr_summary(backend_output.glb_path)
         if not output_pbr["is_pbr"]:
@@ -260,6 +270,7 @@ def run_job(raw_request: dict[str, Any]) -> dict[str, Any]:
                     "multiview_resolution": backend_output.metadata.get("multiview_resolution"),
                     "color_spaces": backend_output.metadata.get("color_spaces", {}),
                     "pbr": output_pbr,
+                    "reference_preprocessing": reference_preprocessing,
                     "geometry_sha256_before": before_geometry,
                     "geometry_sha256_after": after_geometry,
                     "geometry_preserved": before_geometry == after_geometry,

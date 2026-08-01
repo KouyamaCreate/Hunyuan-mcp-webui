@@ -52,6 +52,7 @@ Texture Workerは、Shape Workerが出力したGLBと1枚の参照画像を受�
 - `artifacts`: textured GLBは`kind=mesh`、各PBR mapは`kind=texture`として、絶対パス、MIME、サイズ、SHA-256を記録する。
 - `metrics`: backend、model ID、デバイス、low-memory、preflight、PBR、色空間、処理時間を記録する。
 - `metrics.geometry_sha256_before/after` と `metrics.geometry_preserved`: 入出力のPOSITION／index buffer viewを比較した結果。
+- `metrics.reference_preprocessing`: Paint入力の背景検査・緑スクリーン検出率・除去ピクセル数・準備済み画像のパス。通常の参照画像は不要な再書き出しをせず、そのまま使います。
 - `warnings`、`errors`: 機械可読な警告と失敗理由。
 
 PBRの色空間はalbedoが`sRGB`、metallic-roughnessとnormalが`linear`。GLBのglTF materialにはbaseColorTexture、metallicRoughnessTextureを必須とし、normalTextureは出力に存在する場合に記録する。mockは3枚すべてを埋め込む。

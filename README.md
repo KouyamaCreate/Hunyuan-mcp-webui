@@ -14,6 +14,11 @@ Apple Silicon MacでHunyuan3Dを動かし、画像またはテキストから3D�
 - Hunyuan3D-Paint-2.1でPBRテクスチャを生成する
 - 白基調のWeb UIで入力、進捗、GLBプレビュー、ダウンロードを操作する
 - Apple Silicon向けMPS/CPU設定とメモリ節約プロファイルを利用する
+- `generate_asset_pack`でImage→Shape/2mv→Paint→外部Blender Processorをworld単位に実行する
+- `asset_pack_status`で永続進捗を取得し、`resume_asset_pack`で失敗stageを再開する
+- `resume_asset_pack(asset_ids=[...], restart_stage="handoff")`で上流推論を保持したtargeted再処理を行う
+- `extend_asset_pack`で既存packへ新しい環境・プロップを追加し、完了済みassetを再生成せずにMCP処理を継続する
+- 実Paint21では、Paintへ渡す直前に参照画像を検査し、画像端に連続する緑スクリーンだけを接続領域として透明化し、RGBを白へ置換した参照画像を使う。処理結果は `metrics.reference_preprocessing` に記録される。
 
 生成後のLOD、コライダー、リギングは
 [`Hunyuan3D-blender-processor`](https://github.com/KouyamaCreate/Hunyuan3D-blender-processor)、
@@ -78,7 +83,8 @@ components/image_worker/    Codex native Image Gen連携
 components/shape_worker/    Hunyuan3D-2.1 / Hunyuan3D-2mv shape生成
 components/texture_worker/  Hunyuan3D-Paint-2.1 PBR texture生成
 frontend/                   統合Web UI
-schemas/                    role間のJSON contract
+schemas/v1/                 world/asset pack/job/asset/handoffのJSON contract
+asset_pack_pipeline.py      再開可能なworld asset pack orchestration
 mcp_server.py               MCP stdio server
 web_ui.py                   従来Web UI backend
 ```
@@ -88,10 +94,7 @@ web_ui.py                   従来Web UI backend
 model weightを使わない軽量テスト:
 
 ```bash
-python3 -m unittest \
-  tests.test_pipeline_contracts \
-  tests.test_worker_registry \
-  tests.test_paint_macos_compat
+python3 -m unittest discover -s tests -v
 
 npm --prefix frontend install
 npm --prefix frontend test

@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:hunyuan3d:pipeline:handoff-manifest:1.0.0",
+  "title": "Hunyuan3D asset-pack Blender handoff manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "pack_id", "revision", "generated_at", "generation_metrics", "assets"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "pack_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"},
+    "revision": {"type": "integer", "minimum": 1},
+    "generated_at": {"type": "string", "format": "date-time"},
+    "generation_metrics": {
+      "type": "object",
+      "required": ["entrypoint", "execution_mode", "total_duration_seconds"],
+      "properties": {
+        "entrypoint": {"enum": ["mcp_stdio", "mock_test"]},
+        "execution_mode": {"enum": ["real", "mock"]},
+        "total_duration_seconds": {"type": "number", "minimum": 0}
+      },
+      "additionalProperties": true
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["asset_id", "category", "operation", "request_path", "source_artifact", "status"],
+        "properties": {
+          "asset_id": {"type": "string", "minLength": 1},
+          "category": {"enum": ["character", "creature", "environment", "prop"]},
+          "tags": {"type": "array", "items": {"type": "string", "minLength": 1}, "default": []},
+          "role": {"type": "string", "minLength": 1},
+          "operation": {"enum": ["rig_humanoid", "process_static_asset", "process_environment_kit"]},
+          "request_path": {"$ref": "#/$defs/relativePath"},
+          "source_artifact": {"$ref": "#/$defs/relativePath"},
+          "status": {"const": "ready"},
+          "metadata": {"type": "object", "default": {}}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "relativePath": {
+      "type": "string",
+      "minLength": 1,
+      "not": {"pattern": "^(?:[A-Za-z]:[\\\\/]|/|~|\\\\\\\\|\\.{1,2}(?:/|$))"},
+      "pattern": "^(?!.*(?:^|/)\\.\\.(?:/|$)).+$"
+    }
+  }
+}

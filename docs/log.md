@@ -1,3 +1,42 @@
+## 2026-08-01 incremental asset pack extension
+
+### 変更
+
+- 公開stdio MCP tool `extend_asset_pack` を追加した。JSON配列でworld-spec assetを渡すと、既存packのrevisionを上げ、追加assetだけをImage→Shape/2mv→Paint21→Blender Processorへ通す。
+- 完了済みassetのstageとartifactは保持し、追加分のhandoff provenanceにはextendのMCP call IDを保存する。
+
+### 検証
+
+- 一時packで初期asset 1件を生成後、追加asset 1件だけをextendし、revision=2・両asset readyを確認した。
+
+## 2026-08-01 public MCP targeted stage restart
+
+- `resume_asset_pack`へ`asset_ids`と`restart_stage`を追加し、指定stage以降だけを正式に再処理できるようにした。
+- 成功済みImage/Shape/Paintを保持したままBlender Processor更新後のhandoffだけを再実行できる。
+- `restart_stage`だけの指定、未知asset、未知stageは副作用前に拒否する回帰テストを追加した。
+
+## 2026-08-01 Paint retry cache identity修正
+
+### 変更
+
+- 成功済みPaint job resultの回収条件を、完全一致job IDからattempt suffixを除いたlogical job ID一致へ変更した。
+- asset/stage、worker、operation、backend、resolutionの一致条件は維持した。
+
+### 理由
+
+- retryごとにjob ID末尾が増えるため、成功済みside-effectが存在しても従来条件では再利用不能になり、同じPaint推論を再実行していたため。
+
+## 2026-07-30 worker失敗詳細の保持
+
+### 変更
+
+- workerが非zero終了かつ正本job resultを返した場合、generic exit codeより先にjob resultのerror code/messageをasset-pack stageへ保存するようにした。
+- Blender QA failが`worker blender exited with code 1`へ潰れない回帰testを追加した。
+
+### 理由
+
+- 実character handoffでリギング自体は成功していたにもかかわらず、collider QAの具体的原因をMCP stateだけから判別できなかったため。
+
 ## 2026-07-28
 
 ### 変更
@@ -237,3 +276,41 @@
 - 認証helperを無効化したfresh cloneで、MCP軽量test、Processing公開監査/test、Game contract/Unity静的/Three.js unit/build/browser E2Eを再実行した。
 - 旧6repoはsource path照合後、復元可能な`~/.Trash/Hunyuan3D-pre-consolidation-20260730-0138/`へ移動した。
 - 公開後CIのfresh Pythonに`jsonschema`がなかったため、軽量test dependencyのinstall stepを追加した。
+
+## 2026-07-30（versioned asset-pack MCP orchestration）
+
+### 変更
+
+- `generate_asset_pack`、`asset_pack_status`、`resume_asset_pack`を公開stdio MCP toolsとして追加した。
+- asset-packのhandoff stageでBlender Processorを実行し、処理済みGLB、collider、QA、asset manifestをstateへ記録するようにした。
+- texture結果から`source.producer.kind=mcp_tool_call`を持つ正本asset manifestを作り、Blenderのformal manifest入口へ渡すようにした。
+- stage metricsへbackend、model、device、duration、retry/cache、input/output SHA-256、tool/call provenanceを追加した。
+- concept画像をasset packの`concepts/`へコピーし、保存world specから外部絶対パス依存を除去した。
+- `creature`カテゴリと`process_static_asset`、`role`、`tags`、`metadata`の正本schema対応を追加した。環境assetは`process_environment_kit`へ接続した。
+
+### 制約
+
+- real asset generationは公開MCP stdio toolからのみ開始できる。
+- Paint stageは`HY3DPAINT_SOURCE`を既定sourceとして`paint21`を必須とし、mockへ自動fallbackしない。
+
+### mock image backend修正
+
+- `execution_mode=mock`がImage workerへ伝播せず実Codex Image Genを起動してtimeoutする不具合を修正した。
+- Image workerに依存なしの決定的PNG mock backendを追加し、mock MCP配線確認ではCodex app-serverを呼ばないようにした。
+- MCP world schemaがLOD比率1個以上を許していた一方、Blender Processorは3個必須だった契約差を解消した。
+- worker非zero終了時にstdoutが空でもstderrの原因をMCP errorへ返すようにした。
+- MCP registryの正式Blender manifest/GLB jobをBlender headless binaryへ接続し、通常Pythonで`bpy`が見つからない問題を解消した。
+- stage状態をworker終了時だけ保存していたため長時間処理が`pending`に見える問題を修正し、起動直前に`running`を永続化した。
+
+## 2026-07-30（MPS Paint asset-pack設定とcheckpoint経路の恒久化）
+
+### 根本原因
+
+- asset-pack orchestratorのtexture requestが`multiview_resolution`を省略していたため、Paint adapterのMPS用自動値320pxへフォールバックしていた。max view 6・resolution 512でも、48GB unified memory環境ではattentionのfootprintが約51GB級になり、過去に実績のある256px設定より遅く不安定になった。
+- Paint preflightの既定checkpoint計算がrepo直下の`ckpt/RealESRGAN_x4plus.pth`を見ていた。実体は`hy3dpaint/ckpt/RealESRGAN_x4plus.pth`であり、repo直下symlinkがないfresh環境では実行前に失敗した。
+
+### 修正
+
+- asset-packのtexture requestへ`max_num_view=6`、`resolution=512`、`multiview_resolution=256`を明示。`generation.texture_options`、次いで`processing.texture_options`の明示値は保持し、既定値だけを補完する。
+- worker registryと`run_mcp_server.sh`のPaint環境を`hy3dpaint/ckpt/RealESRGAN_x4plus.pth`へ固定し、Paint21時だけ実体を検証する。mockはcheckpoint不要のままにした。
+- 正本world schema、MCP仕様、軽量unit testsを更新した。現行ジョブやworkerは起動していない。
