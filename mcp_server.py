@@ -592,6 +592,40 @@ def generate_shape_multiview(
     )
 
 
+
+@mcp.tool()
+def extend_asset_pack(
+    pack_id: str,
+    assets_json: str,
+    workspace_path: str = "",
+    execution_mode: str = "real",
+    timeout_seconds: int = 14400,
+    source_base_path: str = "",
+) -> dict[str, Any]:
+    """Append new environment/prop assets and run only their MCP stages.
+
+    ``assets_json`` is a JSON array containing world-spec asset objects. The
+    existing pack remains resumable and its completed assets are not rebuilt.
+    """
+
+    try:
+        assets = json.loads(assets_json)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"assets_json is invalid JSON: {exc}") from exc
+    if not isinstance(assets, list):
+        raise ValueError("assets_json must encode a JSON array")
+    source_base = _resolve_contract_path(source_base_path) if source_base_path else ROOT
+    return AssetPackOrchestrator(ROOT).extend(
+        pack_id,
+        _asset_pack_workspace(workspace_path),
+        assets,
+        execution_mode=execution_mode,
+        entrypoint="mcp_stdio",
+        timeout_seconds=timeout_seconds,
+        call_id=uuid.uuid4().hex,
+        source_base=source_base,
+    )
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run the Hunyuan-mcp-webui MCP stdio server.")
     parser.parse_args()

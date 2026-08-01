@@ -257,6 +257,65 @@ class AssetPackOrchestrator:
                 self._restart_selected_stages(state, asset_ids or [], restart_stage)
             return self._execute(pack_dir, state, world_spec, execution_mode, timeout_seconds, retry_failed)
 
+    def extend(
+        self,
+        pack_id: str,
+        workspace: Path,
+        assets: list[dict[str, Any]],
+        *,
+        execution_mode: str,
+        entrypoint: str,
+        timeout_seconds: int = 14400,
+        call_id: str = "",
+        source_base: Path | None = None,
+    ) -> dict[str, Any]:
+        """Append new world assets and execute only their four MCP stages.
+
+        Existing artifacts remain cacheable so environment landmarks can be
+        added without rebuilding the hero, enemy, or existing props.
+        """
+
+        self._validate_execution(execution_mode, entrypoint, timeout_seconds)
+        if not isinstance(assets, list) or not assets:
+            raise ValueError("assets must be a non-empty JSON array")
+        pack_dir = _pack_dir(workspace, pack_id)
+        with _LOCK:
+            state = _read_json(pack_dir / "asset_pack.json")
+            world_spec = _read_json(pack_dir / state["world_spec_path"])
+            _validate("world_spec", world_spec)
+            original = state["metrics"]
+            if original["execution_mode"] != execution_mode:
+                raise ValueError("extend execution_mode must match the original asset pack")
+            if execution_mode == "real" and original["entrypoint"] != "mcp_stdio":
+                raise ValueError("real asset packs must originate from MCP stdio")
+            if state["status"] == "running":
+                raise RuntimeError("cannot extend an asset pack while it is running")
+
+            additions = json.loads(json.dumps(assets))
+            existing_ids = {asset["asset_id"] for asset in world_spec["assets"]}
+            new_ids = [asset.get("asset_id") for asset in additions]
+            if any(not isinstance(asset_id, str) or not asset_id for asset_id in new_ids):
+                raise ValueError("every added asset must have an asset_id")
+            if len(new_ids) != len(set(new_ids)):
+                raise ValueError("added assets must use unique asset_id values")
+            duplicates = sorted(set(new_ids) & existing_ids)
+            if duplicates:
+                raise ValueError(f"asset_ids already exist in pack: {', '.join(duplicates)}")
+
+            self._materialize_concepts({"assets": additions}, pack_dir, source_base=source_base)
+            combined_spec = json.loads(json.dumps(world_spec))
+            combined_spec["revision"] = int(world_spec["revision"]) + 1
+            combined_spec["assets"].extend(additions)
+            _validate("world_spec", combined_spec)
+            _write_json(pack_dir / state["world_spec_path"], combined_spec)
+            state["revision"] = combined_spec["revision"]
+            state["assets"].extend(self._initial_asset_state(asset) for asset in additions)
+            state["metrics"]["entrypoint"] = entrypoint
+            state["metrics"]["call_id"] = call_id or f"orchestrator-{int(time.time() * 1000)}"
+            state["metrics"]["tool"] = "extend_asset_pack"
+            _write_json(pack_dir / "asset_pack.json", state)
+            return self._execute(pack_dir, state, combined_spec, execution_mode, timeout_seconds, retry_failed=True)
+
     @staticmethod
     def _restart_selected_stages(state: dict[str, Any], asset_ids: list[str], restart_stage: str) -> None:
         if not asset_ids:

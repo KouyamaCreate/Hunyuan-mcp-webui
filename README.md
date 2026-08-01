@@ -17,6 +17,8 @@ Apple Silicon MacでHunyuan3Dを動かし、画像またはテキストから3D�
 - `generate_asset_pack`でImage→Shape/2mv→Paint→外部Blender Processorをworld単位に実行する
 - `asset_pack_status`で永続進捗を取得し、`resume_asset_pack`で失敗stageを再開する
 - `resume_asset_pack(asset_ids=[...], restart_stage="handoff")`で上流推論を保持したtargeted再処理を行う
+- `extend_asset_pack`で既存packへ新しい環境・プロップを追加し、完了済みassetを再生成せずにMCP処理を継続する
+- 実Paint21では、Paintへ渡す直前に参照画像を検査し、画像端に連続する緑スクリーンだけを接続領域として透明化し、RGBを白へ置換した参照画像を使う。処理結果は `metrics.reference_preprocessing` に記録される。
 
 生成後のLOD、コライダー、リギングは
 [`Hunyuan3D-blender-processor`](https://github.com/KouyamaCreate/Hunyuan3D-blender-processor)、

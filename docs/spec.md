@@ -65,7 +65,7 @@ Shapeの通常運用はバランス設定（30ステップ、解像度256、チ�
 
 MCPツールとして `health_check`、`model_info`、`generate_shape`、`generate_shape_multiview`、`generate_asset_pack`、`asset_pack_status`、`resume_asset_pack` を公開する。`generate_shape` は画像1枚、`generate_shape_multiview` は front / left / back / right の画像4枚を受け取り、GLBの絶対パスを返す。モデルはプロセス内で遅延ロード・再利用する。
 
-`generate_asset_pack` は公開stdio MCP tool callを起点に、Codex native Image Gen（またはcallerが提供したpack内concept画像）、Shape（単一画像ならHunyuan3D-2.1、多方向ならHunyuan3D-2mv）、必須のHunyuan3D-Paint-2.1、外部Blender Processorを順に実行し、処理済みGLBとhandoff manifestを返す。`asset_pack_status`は永続state、`resume_asset_pack`は失敗stageを再実行する。`resume_asset_pack(asset_ids=[...], restart_stage=...)`は指定assetのstageと全下流stageだけをpendingへ戻し、高価な上流成果物を保持したままworker更新後の再処理を行う。誤ったpack全体再生成を避けるため`restart_stage`指定時は`asset_ids`を必須とする。real実行でmockへ自動fallbackしない。
+`generate_asset_pack` は公開stdio MCP tool callを起点に、Codex native Image Gen（またはcallerが提供したpack内concept画像）、Shape（単一画像ならHunyuan3D-2.1、多方向ならHunyuan3D-2mv）、必須のHunyuan3D-Paint-2.1、外部Blender Processorを順に実行し、処理済みGLBとhandoff manifestを返す。`asset_pack_status`は永続state、`resume_asset_pack`は失敗stageを再実行し、`extend_asset_pack`は既存packへ新しいassetを追加して追加分だけをImage→Shape→Paint→Blenderで処理する。`resume_asset_pack(asset_ids=[...], restart_stage=...)`は指定assetのstageと全下流stageだけをpendingへ戻し、高価な上流成果物を保持したままworker更新後の再処理を行う。誤ったpack全体再生成を避けるため`restart_stage`指定時は`asset_ids`を必須とする。real実行でmockへ自動fallbackしない。
 
 asset-packのPaint requestは、MPS/Mac向けの既定値として `max_num_view=6`、最終 `resolution=512`、内部 `multiview_resolution=256` を明示する。これによりPaint adapterの自動320pxへ戻らず、品質を維持しながらattentionのメモリ使用量と処理時間を抑える。world specの `generation.texture_options` があれば適用し、より具体的な `processing.texture_options` があればそちらを優先する。指定がない場合だけこのMac既定値を使う。mockでも同じ契約値をrequestへ入れるが、mock backendの意味と性能評価の扱いは変わらない。
 

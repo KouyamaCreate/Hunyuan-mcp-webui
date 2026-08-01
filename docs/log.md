@@ -1,3 +1,14 @@
+## 2026-08-01 incremental asset pack extension
+
+### 変更
+
+- 公開stdio MCP tool `extend_asset_pack` を追加した。JSON配列でworld-spec assetを渡すと、既存packのrevisionを上げ、追加assetだけをImage→Shape/2mv→Paint21→Blender Processorへ通す。
+- 完了済みassetのstageとartifactは保持し、追加分のhandoff provenanceにはextendのMCP call IDを保存する。
+
+### 検証
+
+- 一時packで初期asset 1件を生成後、追加asset 1件だけをextendし、revision=2・両asset readyを確認した。
+
 ## 2026-08-01 public MCP targeted stage restart
 
 - `resume_asset_pack`へ`asset_ids`と`restart_stage`を追加し、指定stage以降だけを正式に再処理できるようにした。
