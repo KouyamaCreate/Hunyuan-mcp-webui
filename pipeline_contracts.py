@@ -15,6 +15,9 @@ SCHEMA_FILES = {
     "job_request": "job_request.schema.json",
     "job_result": "job_result.schema.json",
     "asset_manifest": "asset_manifest.schema.json",
+    "world_spec": "world_spec.schema.json",
+    "asset_pack": "asset_pack.schema.json",
+    "handoff_manifest": "handoff_manifest.schema.json",
 }
 
 

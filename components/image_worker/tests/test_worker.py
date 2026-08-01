@@ -156,6 +156,35 @@ class ContractTests(unittest.TestCase):
 
 
 class WorkerTests(unittest.TestCase):
+    def test_mock_backend_never_calls_codex_generator(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            request = JobRequest.from_dict(
+                {
+                    "schema_version": "1.0.0",
+                    "job_id": "mock-multiview",
+                    "worker": "image",
+                    "operation": MULTIVIEW_OPERATION,
+                    "input": {"prompt": "not sent to Codex"},
+                    "options": {"backend": "mock", "timeout_seconds": 1},
+                    "output": {"directory": "job"},
+                },
+                source_file=root / "job_request.json",
+            )
+
+            class ForbiddenGenerator:
+                def generate_image(self, *args, **kwargs):
+                    raise AssertionError("mock backend called the Codex generator")
+
+            result = ReferenceImageWorker(generator=ForbiddenGenerator(), workspace=root).run(request)
+            self.assertEqual(result.status, "succeeded")
+            self.assertEqual(result.metrics["backend"], "mock")
+            self.assertEqual(result.metrics["device"], "mock")
+            self.assertEqual([item["view"] for item in result.artifacts], ["front", "left", "back", "right"])
+            for artifact in result.artifacts:
+                payload = (root / "job" / artifact["path"]).read_bytes()
+                self.assertTrue(payload.startswith(b"\x89PNG\r\n\x1a\n"))
+
     def test_single_job_writes_request_result_and_artifact(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)

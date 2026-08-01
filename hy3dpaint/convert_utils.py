@@ -3,7 +3,8 @@ import pygltflib
 import numpy as np
 from PIL import Image
 import base64
-import io
+import mimetypes
+from pathlib import Path
 
 
 def combine_metallic_roughness(metallic_path, roughness_path, output_path):
@@ -51,15 +52,20 @@ def create_glb_with_pbr_materials(obj_path, textures_dict, output_path):
         'ao': 'path/to/ao.png'  # 可选
     }
     """
+    output = Path(output_path).expanduser().resolve()
+    output.parent.mkdir(parents=True, exist_ok=True)
+    temporary_glb = output.with_name(f".{output.stem}.geometry.tmp.glb")
+    combined_mr = output.with_name(f".{output.stem}.metallic-roughness.tmp.png")
+    texture_inputs = dict(textures_dict)
+
     # 1. 加载OBJ文件
     mesh = trimesh.load(obj_path)
 
     # 2. 先导出为临时GLB
-    temp_glb = "temp.glb"
-    mesh.export(temp_glb)
+    mesh.export(temporary_glb)
 
     # 3. 加载GLB文件进行材质编辑
-    gltf = pygltflib.GLTF2().load(temp_glb)
+    gltf = pygltflib.GLTF2().load(temporary_glb)
 
     # 4. 准备纹理数据
     def image_to_data_uri(image_path):
@@ -67,13 +73,13 @@ def create_glb_with_pbr_materials(obj_path, textures_dict, output_path):
         with open(image_path, "rb") as f:
             image_data = f.read()
         encoded = base64.b64encode(image_data).decode()
-        return f"data:image/png;base64,{encoded}"
+        media_type = mimetypes.guess_type(str(image_path))[0] or "application/octet-stream"
+        return f"data:{media_type};base64,{encoded}"
 
     # 5. 合并metallic和roughness
-    if "metallic" in textures_dict and "roughness" in textures_dict:
-        mr_combined_path = "mr_combined.png"
-        combine_metallic_roughness(textures_dict["metallic"], textures_dict["roughness"], mr_combined_path)
-        textures_dict["metallicRoughness"] = mr_combined_path
+    if "metallic" in texture_inputs and "roughness" in texture_inputs:
+        combine_metallic_roughness(texture_inputs["metallic"], texture_inputs["roughness"], combined_mr)
+        texture_inputs["metallicRoughness"] = str(combined_mr)
 
     # 6. 添加图像到GLTF
     images = []
@@ -86,7 +92,7 @@ def create_glb_with_pbr_materials(obj_path, textures_dict, output_path):
         "ao": "occlusionTexture",
     }
 
-    for tex_type, tex_path in textures_dict.items():
+    for tex_type, tex_path in texture_inputs.items():
         if tex_type in texture_mapping and tex_path:
             # 添加图像
             image = pygltflib.Image(uri=image_to_data_uri(tex_path))
@@ -103,11 +109,11 @@ def create_glb_with_pbr_materials(obj_path, textures_dict, output_path):
 
     # 设置纹理索引
     texture_index = 0
-    if "albedo" in textures_dict:
+    if "albedo" in texture_inputs:
         pbr_metallic_roughness.baseColorTexture = pygltflib.TextureInfo(index=texture_index)
         texture_index += 1
 
-    if "metallicRoughness" in textures_dict:
+    if "metallicRoughness" in texture_inputs:
         pbr_metallic_roughness.metallicRoughnessTexture = pygltflib.TextureInfo(index=texture_index)
         texture_index += 1
 
@@ -115,12 +121,12 @@ def create_glb_with_pbr_materials(obj_path, textures_dict, output_path):
     material = pygltflib.Material(name="PBR_Material", pbrMetallicRoughness=pbr_metallic_roughness)
 
     # 添加法线贴图
-    if "normal" in textures_dict:
+    if "normal" in texture_inputs:
         material.normalTexture = pygltflib.NormalTextureInfo(index=texture_index)
         texture_index += 1
 
     # 添加AO贴图
-    if "ao" in textures_dict:
+    if "ao" in texture_inputs:
         material.occlusionTexture = pygltflib.OcclusionTextureInfo(index=texture_index)
 
     # 8. 更新GLTF
@@ -134,7 +140,11 @@ def create_glb_with_pbr_materials(obj_path, textures_dict, output_path):
             primitive.material = 0
 
     # 9. 保存最终GLB
-    gltf.save(output_path)
-    print(f"PBR GLB文件已保存: {output_path}")
+    try:
+        gltf.save(output)
+    finally:
+        temporary_glb.unlink(missing_ok=True)
+        combined_mr.unlink(missing_ok=True)
+    print(f"PBR GLB文件已保存: {output}")
 
 

@@ -63,7 +63,25 @@ Shapeの通常運用はバランス設定（30ステップ、解像度256、チ�
 ./run_mcp_server.sh
 ```
 
-MCPツールとして `health_check`、`model_info`、`generate_shape`、`generate_shape_multiview` を公開する。`generate_shape` は画像1枚、`generate_shape_multiview` は front / left / back / right の画像4枚を受け取り、GLBの絶対パスを返す。モデルはプロセス内で遅延ロード・再利用する。
+MCPツールとして `health_check`、`model_info`、`generate_shape`、`generate_shape_multiview`、`generate_asset_pack`、`asset_pack_status`、`resume_asset_pack` を公開する。`generate_shape` は画像1枚、`generate_shape_multiview` は front / left / back / right の画像4枚を受け取り、GLBの絶対パスを返す。モデルはプロセス内で遅延ロード・再利用する。
+
+`generate_asset_pack` は公開stdio MCP tool callを起点に、Codex native Image Gen（またはcallerが提供したpack内concept画像）、Shape（単一画像ならHunyuan3D-2.1、多方向ならHunyuan3D-2mv）、必須のHunyuan3D-Paint-2.1、外部Blender Processorを順に実行し、処理済みGLBとhandoff manifestを返す。`asset_pack_status`は永続state、`resume_asset_pack`は失敗stageを再実行する。`resume_asset_pack(asset_ids=[...], restart_stage=...)`は指定assetのstageと全下流stageだけをpendingへ戻し、高価な上流成果物を保持したままworker更新後の再処理を行う。誤ったpack全体再生成を避けるため`restart_stage`指定時は`asset_ids`を必須とする。real実行でmockへ自動fallbackしない。
+
+asset-packのPaint requestは、MPS/Mac向けの既定値として `max_num_view=6`、最終 `resolution=512`、内部 `multiview_resolution=256` を明示する。これによりPaint adapterの自動320pxへ戻らず、品質を維持しながらattentionのメモリ使用量と処理時間を抑える。world specの `generation.texture_options` があれば適用し、より具体的な `processing.texture_options` があればそちらを優先する。指定がない場合だけこのMac既定値を使う。mockでも同じ契約値をrequestへ入れるが、mock backendの意味と性能評価の扱いは変わらない。
+
+`execution_mode=mock` は公開MCPの配線確認専用で、Image workerにも`options.backend=mock`を伝播する。Image workerはCodex app-serverを起動せず、決定的な有効PNGを生成する。mock成果物と所要時間は正式なmodel性能・release assetの証跡に含めない。
+
+各stageはworker起動前に`status=running`と開始時刻相当の`updated_at`をasset pack stateへ保存する。長時間のImage/Shape/Paint中も`asset_pack_status`で現在stageを判別できる。
+
+world specの`category`は`character`、`creature`、`environment`、`prop`を受け付ける。`creature`は非人型enemy用で、`processing.rigging=none`かつBlender operation=`process_static_asset`となる。`role`、`tags`、`metadata`はasset-pack state、正本asset manifest、handoff manifestへ保持する。
+成功済みPaint side-effectの回収では、job ID末尾のattempt番号だけを無視し、pack・asset・stage identity、worker、operation、backend、内部/最終resolutionが一致する場合に限り再利用する。これによりJSON応答解析だけが失敗したretryで高価なPaint推論を繰り返さない。
+
+
+`processing.lod_ratios`はBlender Processor契約と同じ3値を必須とする。workerがJSONを返さず異常終了した場合、MCP registryはstderrとexit codeを呼び出しerrorへ保持し、`empty stdout`へ原因を置き換えない。
+
+Blender workerの正式manifest/GLB入力は通常PythonではなくBlender headless binaryと`Hunyuan3D-blender-processor/scripts/process_asset.py`で起動する。binaryは`HY3D_BLENDER_BINARY`で上書きでき、macOS既定値は`/Applications/Blender.app/Contents/MacOS/Blender`である。JSON fixtureだけは軽量契約test用に通常Pythonを使う。workerが非zero終了でも正本`job_result.json`を返した場合は、exit codeだけでなく先頭の機械可読error code/messageをasset-pack stage errorへ保持する。
+
+Paint 2.1のRealESRGAN checkpointは `${HY3DPAINT_SOURCE}/ckpt/RealESRGAN_x4plus.pth` を正本とし、MCP起動時の既定環境変数も `hy3dpaint/ckpt/RealESRGAN_x4plus.pth` を指す。Paint21実行時はworker registryが存在を検証する。repo直下の `ckpt/` やsymlinkには依存しない。mock実行ではcheckpointを要求しない。
 
 Claude Desktopなどのstdio対応クライアントでは、MCP設定に次を追加する:
 
@@ -77,7 +95,7 @@ Claude Desktopなどのstdio対応クライアントでは、MCP設定に次を�
 }
 ```
 
-MCPサーバはShape生成を担当する。テクスチャ生成は現時点では既存のGradio/API経路を使用する。
+互換用の`generate_shape` / `generate_shape_multiview`はShapeだけを返す。versioned asset packを作る場合は`generate_asset_pack`がImage、Shape、Paint 2.1、Blender Processorを公開MCP tool内で一括orchestrationする。
 
 ### ローカルWeb UI
 
@@ -125,6 +143,9 @@ MCPプロジェクトは `schemas/v1/` にある次のJSON Schemaを正本とし
 - `job_request.schema.json`: Workerへ渡す工程要求
 - `job_result.schema.json`: Workerの状態、成果物、警告、エラー
 - `asset_manifest.schema.json`: エンジン非依存の3Dアセット情報
+- `world_spec.schema.json`: worldとasset群のversioned生成仕様
+- `asset_pack.schema.json`: resumable orchestration state
+- `handoff_manifest.schema.json`: Blender Processorへ渡した処理済みasset群
 
 正本の `schema_version` は `1.0.0` とする。Worker固有設定は `options`、UnityやThree.js固有設定は `consumer_overrides` に格納し、正本へエンジン固有パスを必須項目として追加しない。アセットマニフェスト内の成果物パスはArtifact Workspaceからの相対パスとする。
 

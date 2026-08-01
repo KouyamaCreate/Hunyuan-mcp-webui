@@ -16,6 +16,7 @@ import os
 import sys
 import threading
 import time
+import uuid
 from contextlib import redirect_stdout
 from pathlib import Path
 from typing import Any, Optional
@@ -24,6 +25,7 @@ os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
 
 from mcp.server.fastmcp import FastMCP
 
+from asset_pack_pipeline import AssetPackOrchestrator, default_workspace
 from pipeline_contracts import contract_info as get_contract_info
 from pipeline_contracts import validate_payload
 from worker_registry import check_worker_health, registry_info, run_worker_job
@@ -37,6 +39,10 @@ mcp = FastMCP(
     instructions=(
         "Generate 3D meshes from local images with Hunyuan3D-2.1 or from "
         "front/left/back/right multiview images with Hunyuan3D-2mv. "
+        "generate_asset_pack orchestrates Codex native Image Gen, Shape, "
+        "Hunyuan3D-Paint-2.1, and the external Blender Processor, then returns "
+        "a versioned manifest. Official real asset generation must start at "
+        "the public MCP stdio tool and never silently falls back to mock. "
         "Shape inference uses Apple MPS when available and falls back to CPU. "
         "The generation tools write a GLB file and return its absolute path."
     ),
@@ -48,6 +54,34 @@ _PIPELINE_LOCK = threading.RLock()
 _BACKGROUND_REMOVER: Any = None
 _BACKGROUND_REMOVER_LOCK = threading.RLock()
 _INFERENCE_LOCK = threading.Lock()
+
+
+def _resolve_contract_path(value: str) -> Path:
+    path = Path(value).expanduser()
+    if not path.is_absolute():
+        path = ROOT / path
+    return path.resolve()
+
+
+def _load_world_spec(world_spec_json: str, world_spec_path: str) -> tuple[dict[str, Any], Path]:
+    if bool(world_spec_json) == bool(world_spec_path):
+        raise ValueError("Provide exactly one of world_spec_json or world_spec_path")
+    if world_spec_path:
+        path = _resolve_contract_path(world_spec_path)
+        if not path.is_file():
+            raise FileNotFoundError(f"World spec was not found: {path}")
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        source_base = path.parent
+    else:
+        payload = json.loads(world_spec_json)
+        source_base = ROOT
+    if not isinstance(payload, dict):
+        raise ValueError("world spec must be a JSON object")
+    return payload, source_base
+
+
+def _asset_pack_workspace(workspace_path: str) -> Path:
+    return _resolve_contract_path(workspace_path) if workspace_path else default_workspace(ROOT)
 
 
 def _choose_device(requested: str) -> str:
@@ -345,6 +379,69 @@ def validate_pipeline_contract(
         "valid": not errors,
         "errors": errors,
     }
+
+
+@mcp.tool()
+def generate_asset_pack(
+    world_spec_json: str = "",
+    world_spec_path: str = "",
+    workspace_path: str = "",
+    execution_mode: str = "real",
+    timeout_seconds: int = 14400,
+) -> dict[str, Any]:
+    """Generate a versioned world asset pack through the public MCP tool.
+
+    The real path is Codex native Image Gen -> Hunyuan Shape -> mandatory
+    Hunyuan3D-Paint-2.1 -> external Blender Processor. Each stage is persisted
+    and the final response includes the processed handoff manifest.
+    """
+
+    world_spec, source_base = _load_world_spec(world_spec_json, world_spec_path)
+    workspace = _asset_pack_workspace(workspace_path)
+    return AssetPackOrchestrator(ROOT).generate(
+        world_spec,
+        workspace,
+        execution_mode=execution_mode,
+        entrypoint="mcp_stdio",
+        timeout_seconds=timeout_seconds,
+        call_id=uuid.uuid4().hex,
+        source_base=source_base,
+    )
+
+
+@mcp.tool()
+def asset_pack_status(
+    pack_id: str,
+    workspace_path: str = "",
+) -> dict[str, Any]:
+    """Read one persisted asset-pack state without loading any model."""
+
+    return AssetPackOrchestrator(ROOT).status(pack_id, _asset_pack_workspace(workspace_path))
+
+
+@mcp.tool()
+def resume_asset_pack(
+    pack_id: str,
+    workspace_path: str = "",
+    execution_mode: str = "real",
+    timeout_seconds: int = 14400,
+    retry_failed: bool = True,
+    asset_ids: list[str] | None = None,
+    restart_stage: str = "",
+) -> dict[str, Any]:
+    """Resume work, optionally restarting one asset stage and all downstream stages."""
+
+    return AssetPackOrchestrator(ROOT).resume(
+        pack_id,
+        _asset_pack_workspace(workspace_path),
+        execution_mode=execution_mode,
+        entrypoint="mcp_stdio",
+        timeout_seconds=timeout_seconds,
+        retry_failed=retry_failed,
+        call_id=uuid.uuid4().hex,
+        asset_ids=asset_ids,
+        restart_stage=restart_stage,
+    )
 
 
 @mcp.tool()

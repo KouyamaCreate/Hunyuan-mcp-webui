@@ -23,6 +23,7 @@
         "generate_texture",
         "process_static_asset",
         "rig_humanoid",
+        "process_environment_kit",
         "import_threejs",
         "import_unity"
       ]

@@ -55,7 +55,15 @@ def _spec(name: str) -> WorkerSpec:
         raise ValueError(f"unknown worker {name!r}; expected one of: {', '.join(sorted(WORKERS))}") from exc
 
 
-def _environment(root: Path) -> dict[str, str]:
+_REALESRGAN_CHECKPOINT = "RealESRGAN_x4plus.pth"
+
+
+def _environment(
+    root: Path,
+    worker_name: str,
+    mcp_root: Path,
+    request: dict[str, Any] | None = None,
+) -> dict[str, str]:
     env = os.environ.copy()
     search_paths = [str(root / "src"), str(root)]
     existing = env.get("PYTHONPATH")
@@ -63,7 +71,64 @@ def _environment(root: Path) -> dict[str, str]:
         search_paths.append(existing)
     env["PYTHONPATH"] = os.pathsep.join(search_paths)
     env.setdefault("PYTHONDONTWRITEBYTECODE", "1")
+    if worker_name == "texture":
+        paint_source = (mcp_root / "hy3dpaint").resolve()
+        if not paint_source.is_dir():
+            raise FileNotFoundError(f"bundled Hunyuan3D Paint source was not found: {paint_source}")
+        env.setdefault("HY3DPAINT_SOURCE", str(paint_source))
+        env.setdefault("HY3D_TEXTURE_BACKEND", "paint21")
+        checkpoint = env.setdefault(
+            "HY3D_TEXTURE_REALESRGAN_CKPT",
+            str((paint_source / "ckpt" / _REALESRGAN_CHECKPOINT).resolve()),
+        )
+        options = request.get("options", {}) if isinstance(request, dict) else {}
+        requested_backend = options.get("backend") if isinstance(options, dict) else None
+        effective_backend = requested_backend or env.get("HY3D_TEXTURE_BACKEND", "paint21")
+        if effective_backend == "auto":
+            effective_backend = env.get("HY3D_TEXTURE_BACKEND", "paint21")
+        if effective_backend == "paint21":
+            configured = options.get("realesrgan_ckpt") if isinstance(options, dict) else None
+            checkpoint_path = Path(configured or checkpoint).expanduser()
+            if not checkpoint_path.is_absolute():
+                checkpoint_path = (mcp_root / checkpoint_path).resolve()
+            if not checkpoint_path.is_file():
+                raise FileNotFoundError(
+                    "Paint21 RealESRGAN checkpoint was not found: "
+                    f"{checkpoint_path}. Expected the bundled file at "
+                    f"{paint_source / 'ckpt' / _REALESRGAN_CHECKPOINT}"
+                )
     return env
+
+
+def _job_command(spec: WorkerSpec, name: str, root: Path, path: Path, request: dict[str, Any]) -> list[str]:
+    formal_blender_input = name == "blender" and (
+        bool(request.get("input", {}).get("manifest_path"))
+        or Path(str(request.get("input", {}).get("source_path", ""))).suffix.lower() != ".json"
+    )
+    if not formal_blender_input:
+        return [spec.python(), "-m", spec.module, "run", "--request", str(path)]
+
+    binary = Path(
+        os.environ.get(
+            "HY3D_BLENDER_BINARY",
+            "/Applications/Blender.app/Contents/MacOS/Blender",
+        )
+    ).expanduser().resolve()
+    script = (root / "scripts" / "process_asset.py").resolve()
+    if not binary.is_file():
+        raise FileNotFoundError(f"Blender binary was not found: {binary}")
+    if not script.is_file():
+        raise FileNotFoundError(f"Blender processor entrypoint was not found: {script}")
+    return [
+        str(binary),
+        "--background",
+        "--python",
+        str(script),
+        "--",
+        "run",
+        "--request",
+        str(path),
+    ]
 
 
 def registry_info(mcp_root: Path) -> dict[str, Any]:
@@ -133,12 +198,12 @@ def run_worker_job(
     if request.get('worker') != name:
         raise ValueError(f"Request worker {request.get('worker')!r} does not match selected worker {name!r}")
 
-    command = [spec.python(), "-m", spec.module, "run", "--request", str(path)]
+    command = _job_command(spec, name, root, path, request)
     try:
         completed = subprocess.run(
             command,
             cwd=root,
-            env=_environment(root),
+            env=_environment(root, name, mcp_root, request),
             capture_output=True,
             text=True,
             timeout=timeout_seconds,
@@ -149,7 +214,21 @@ def run_worker_job(
     except OSError as exc:
         raise RuntimeError(f"Worker {name} could not start: {exc}") from exc
 
-    result = _parse_json_output(completed.stdout)
+    if not completed.stdout.strip() and completed.returncode != 0:
+        stderr = completed.stderr.strip()[-4000:]
+        detail = stderr or "worker returned no diagnostic output"
+        raise RuntimeError(f"Worker {name} failed with exit code {completed.returncode}: {detail}")
+    try:
+        result = _parse_json_output(completed.stdout)
+    except ValueError as parse_error:
+        output = request.get("output", {})
+        output_value = output.get("directory") or output.get("output_dir")
+        side_effect = Path(output_value).expanduser() / "job_result.json" if output_value else None
+        if side_effect is None or not side_effect.is_file():
+            stderr = completed.stderr.strip()[-4000:]
+            detail = f"; stderr: {stderr}" if stderr else ""
+            raise ValueError(f"{parse_error}{detail}") from parse_error
+        result = json.loads(side_effect.read_text(encoding="utf-8"))
     result_errors = validate_payload("job_result", result)
     if result_errors:
         raise ValueError("Invalid canonical job result: " + "; ".join(result_errors))
@@ -179,7 +258,7 @@ def check_worker_health(name: str, mcp_root: Path, timeout_seconds: int = 30) ->
         completed = subprocess.run(
             command,
             cwd=root,
-            env=_environment(root),
+            env=_environment(root, name, mcp_root),
             capture_output=True,
             text=True,
             timeout=timeout_seconds,
